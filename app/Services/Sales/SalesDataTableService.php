@@ -58,7 +58,7 @@ class SalesDataTableService
 
         $canViewRefundHistory = $status === 'all-sold' && $request->user()->can('refunds.view');
         if ($canViewRefundHistory) {
-            $query->with('refunds.tickets');
+            $query->with(['refunds.tickets', 'refunds.adjustments', 'refunds.customerPayments']);
         }
 
         $this->applyFilters($query, $request);
@@ -91,6 +91,7 @@ class SalesDataTableService
                     'refunded_amount' => $refund->refunded_amount,
                     'due_adjusted_amount' => $refund->due_adjusted_amount,
                     'customer_refund_amount' => $refund->customer_refund_amount,
+                    'settlement' => $refund->settlementSummary(),
                     'tickets' => $refund->tickets->map(fn ($ticket): array => [
                         'category_name' => $ticket->category_name,
                         'category_type' => $ticket->category_type,

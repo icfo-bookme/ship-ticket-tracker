@@ -17,9 +17,25 @@ export function renderRefundHistory(refunds) {
             ['Completion Date', refund.customer_refunded_at || 'Not completed'],
         ];
         const tickets = (refund.tickets || []).map(ticket => `<li>${escapeHtml(ticket.category_name)} — ${escapeHtml(ticket.category_type === 'departure' ? 'Departure' : ticket.category_type === 'return' ? 'Return' : ticket.category_type)}: ${Number(ticket.refunded_quantity)} ticket(s)</li>`).join('');
+        const settlement = refund.settlement;
+        const references = new Map();
+        for (const reference of settlement?.adjustment_references || []) {
+            const saleId = Number(reference.sale_id);
+            references.set(saleId, (references.get(saleId) || 0) + Number(reference.amount || 0));
+        }
+        const summary = settlement ? `<section class="mt-4 rounded-lg border border-blue-100 bg-blue-50 p-4 dark:border-blue-800 dark:bg-gray-800">
+            <div class="flex flex-wrap items-center justify-between gap-2"><h5 class="text-sm font-semibold">Settlement Summary</h5><span class="rounded-full bg-blue-100 px-2.5 py-1 text-xs font-semibold text-blue-800 dark:bg-blue-900 dark:text-blue-200">${escapeHtml(settlement.settlement_label)}</span></div>
+            <dl class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">${[
+                ['Adjusted to Sales', settlement.refund_adjusted_amount],
+                ['Paid to Customer', settlement.customer_refund_paid],
+                ['Remaining Refund', settlement.remaining_refund_amount],
+            ].map(([label, amount]) => `<div><dt class="text-xs text-gray-600 dark:text-gray-300">${label}</dt><dd class="mt-1 text-base font-semibold tabular-nums">৳${money(amount)}</dd></div>`).join('')}</dl>
+            ${references.size ? `<div class="mt-4 border-t border-blue-100 pt-3 dark:border-gray-600"><h6 class="text-xs font-semibold uppercase text-gray-600 dark:text-gray-300">Adjusted To</h6><ul class="mt-2 flex flex-col gap-2">${Array.from(references, ([saleId, amount]) => `<li class="flex items-center justify-between gap-3 text-sm"><span class="font-medium">Sale #${saleId}</span><span class="font-semibold tabular-nums">৳${money(amount)}</span></li>`).join('')}</ul></div>` : ''}
+        </section>` : '';
         return `<article class="rounded border border-gray-200 p-4 dark:border-gray-600">
             <div class="flex flex-wrap items-center gap-2"><h4 class="font-semibold">Refund #${Number(refund.id)}</h4><span class="rounded-full px-2 py-1 text-xs font-semibold ${color}">${escapeHtml(statuses[refund.status] || refund.status)}</span></div>
             <dl class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">${fields.map(([label, value]) => `<div><dt class="text-xs text-gray-500 dark:text-gray-300">${label}</dt><dd class="text-sm font-medium">${escapeHtml(value)}</dd></div>`).join('')}</dl>
+            ${summary}
             <ul class="mt-3 flex flex-col gap-1 text-sm">${tickets || '<li>No ticket category details recorded.</li>'}</ul>
         </article>`;
     }).join('');

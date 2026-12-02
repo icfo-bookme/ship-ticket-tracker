@@ -169,6 +169,10 @@ it('opens refund history for the selected row and clears old content with escape
     const html = renderRefundHistory(refunds);
     for (const text of ['Completed','500.00','100.00','400.00','Return','&lt;Deck&gt;','2026-12-02']) assert.ok(html.includes(text));
     assert.ok(!html.includes('<Deck>'));
+    const settled = renderRefundHistory([{id:7,status:'completed',settlement:{settlement_label:'Partly Refunded & Adjusted',refund_adjusted_amount:300,customer_refund_paid:50,remaining_refund_amount:50,adjustment_references:[{sale_id:454,amount:100},{sale_id:454,amount:50},{sale_id:455,amount:150}]}}]);
+    for (const text of ['Settlement Summary','Partly Refunded &amp; Adjusted','Adjusted to Sales','Paid to Customer','Remaining Refund','Sale #454','Sale #455','300.00','150.00','50.00']) assert.ok(settled.includes(text));
+    assert.equal((settled.match(/Sale #454/g)||[]).length,1);
+    assert.ok(!renderRefundHistory([{id:8,settlement:{settlement_label:'Pending',adjustment_references:[]}}]).includes('Adjusted To'));
     const extra = renderRefundHistory([{id:8,status:'completed',refund_type:'extra_payment',refunded_number_of_tickets:0,tickets:[]}]);
     assert.ok(extra.includes('extra_payment')); assert.ok(extra.includes('Completed')); assert.ok(extra.includes('Type'));
     assert.ok(renderRefundHistory([{id:9,refund_type:'<type>'}]).includes('&lt;type&gt;'));
@@ -191,6 +195,27 @@ it('opens refund history for the selected row and clears old content with escape
     $process = new Process(['node', '--input-type=module', '-e', $script], base_path());
     $process->mustRun();
     expect($process->isSuccessful())->toBeTrue();
+});
+
+it('includes adjustment destinations paid customer amounts and remaining balance in refund history', function () {
+    $sale = allSoldSale($this->package, $this->company, 'partial-refunded');
+    $target = allSoldSale($this->package, $this->company);
+    $secondTarget = allSoldSale($this->package, $this->company);
+    $refund = $sale->refunds()->create(['status' => 'completed', 'refunded_number_of_tickets' => 1,
+        'refunded_amount' => 500, 'customer_refund_amount' => 400, 'due_adjusted_amount' => 100]);
+    foreach ([[$target, 100], [$target, 50], [$secondTarget, 100]] as [$destination, $amount]) {
+        $refund->adjustments()->create(['sales_id' => $destination->id, 'payment_method' => 'Refund Adjusted',
+            'received_amount' => $amount, 'paid_date' => '2026-12-02', 'settlement_status' => 'received']);
+    }
+    $refund->customerPayments()->create(['amount' => 50, 'payment_method' => 'Cash', 'status' => 'paid']);
+    $refund->customerPayments()->create(['amount' => 90, 'payment_method' => 'Cash', 'status' => 'pending']);
+    $response = $this->getJson(route('sales.data', ['status' => 'all-sold']))->assertOk();
+    $history = collect($response->json('data'))->firstWhere('id', $sale->id)['refund_history'][0];
+    expect($history['settlement']['settlement_label'])->toBe('Partly Refunded & Adjusted')
+        ->and((float) $history['settlement']['refund_adjusted_amount'])->toBe(250.0)
+        ->and((float) $history['settlement']['customer_refund_paid'])->toBe(50.0)
+        ->and((float) $history['settlement']['remaining_refund_amount'])->toBe(100.0)
+        ->and(array_column($history['settlement']['adjustment_references'], 'sale_id'))->toBe([$target->id, $target->id, $secondTarget->id]);
 });
 
 it('renders all sold status and financial columns with escaped labels', function () {

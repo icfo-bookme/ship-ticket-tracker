@@ -8,6 +8,7 @@ export function renderRefundHistory(refunds) {
         const color = refund.status === 'completed' ? 'bg-green-100 text-green-800'
             : refund.status === 'cancelled' ? 'bg-gray-100 text-gray-800' : 'bg-amber-100 text-amber-800';
         const fields = [
+            ['Type', refund.refund_type || 'Not specified'],
             ['Request Date', refund.requested_at || 'Not specified'],
             ['Tickets', refund.refunded_number_of_tickets],
             ['Refund Amount', money(refund.refunded_amount)],

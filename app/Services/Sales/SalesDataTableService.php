@@ -84,6 +84,7 @@ class SalesDataTableService
                 $sale->setAttribute('refund_history', $sale->refunds->sortByDesc('id')->map(fn ($refund): array => [
                     'id' => $refund->id,
                     'status' => $refund->status,
+                    'refund_type' => $refund->refund_type,
                     'requested_at' => $refund->requested_at?->format('Y-m-d H:i:s'),
                     'customer_refunded_at' => $refund->customer_refunded_at?->format('Y-m-d H:i:s'),
                     'refunded_number_of_tickets' => $refund->refunded_number_of_tickets,

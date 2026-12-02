@@ -127,14 +127,17 @@ it('returns all refund requests newest first with ticket snapshots and unchanged
     $ids = [];
     foreach (['cancelled', 'completed', 'requested'] as $status) {
         $refund = $sale->refunds()->create([
-            'status' => $status, 'refunded_number_of_tickets' => 1, 'refunded_amount' => 500,
+            'status' => $status, 'refund_type' => $status === 'requested' ? 'extra_payment' : 'partial',
+            'refunded_number_of_tickets' => $status === 'requested' ? 0 : 1, 'refunded_amount' => 500,
             'due_adjusted_amount' => 100, 'customer_refund_amount' => 400,
             'requested_at' => '2026-12-01 10:00:00',
             'customer_refunded_at' => $status === 'completed' ? '2026-12-02 10:00:00' : null,
         ]);
-        $refund->tickets()->create(['category_id' => $sale->categories->first()->id, 'category_name' => 'Deck',
-            'category_type' => 'return', 'purchased_quantity' => 2, 'refunded_quantity' => 1,
-            'unit_amount' => 500, 'gross_amount' => 500]);
+        if ($status !== 'requested') {
+            $refund->tickets()->create(['category_id' => $sale->categories->first()->id, 'category_name' => 'Deck',
+                'category_type' => 'return', 'purchased_quantity' => 2, 'refunded_quantity' => 1,
+                'unit_amount' => 500, 'gross_amount' => 500]);
+        }
         $ids[] = $refund->id;
     }
     $data = $this->getJson(route('sales.data', ['status' => 'all-sold', 'search' => ['value' => $sale->id]]))
@@ -144,7 +147,10 @@ it('returns all refund requests newest first with ticket snapshots and unchanged
         ->and(array_column($history, 'status'))->toBe(['requested', 'completed', 'cancelled'])
         ->and($history[0]['due_adjusted_amount'])->toBe('100.00')
         ->and($history[0]['customer_refund_amount'])->toBe('400.00')
-        ->and($history[0]['tickets'][0]['category_type'])->toBe('return')
+        ->and($history[0]['refund_type'])->toBe('extra_payment')
+        ->and($history[0]['tickets'])->toBe([])
+        ->and($history[1]['refund_type'])->toBe('partial')
+        ->and($history[1]['tickets'][0]['category_type'])->toBe('return')
         ->and($history[1]['customer_refunded_at'])->toBe('2026-12-02 10:00:00');
     $this->get(route('sales.index', 'all-sold'))->assertOk()->assertSee('id="saleRefundHistoryModal"', false);
     $user = User::factory()->create();
@@ -161,6 +167,9 @@ it('opens refund history for the selected row and clears old content with escape
     const html = renderRefundHistory(refunds);
     for (const text of ['Completed','500.00','100.00','400.00','Return','&lt;Deck&gt;','2026-12-02']) assert.ok(html.includes(text));
     assert.ok(!html.includes('<Deck>'));
+    const extra = renderRefundHistory([{id:8,status:'completed',refund_type:'extra_payment',refunded_number_of_tickets:0,tickets:[]}]);
+    assert.ok(extra.includes('extra_payment')); assert.ok(extra.includes('Completed')); assert.ok(extra.includes('Type'));
+    assert.ok(renderRefundHistory([{id:9,refund_type:'<type>'}]).includes('&lt;type&gt;'));
     assert.ok(renderRefundHistory([{id:8,status:'<unknown>',tickets:[]}]).includes('&lt;unknown&gt;'));
     assert.ok(renderRefundHistory([{id:8,status:'partner_approved'}]).includes('Partner Approved'));
     assert.ok(renderRefundHistory([{id:8,status:'cancelled'}]).includes('Cancelled'));

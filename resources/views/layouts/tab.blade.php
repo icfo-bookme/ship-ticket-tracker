@@ -12,7 +12,7 @@
                    class="status-tab px-4 sm:px-6 py-2.5 text-sm font-medium rounded-md transition-all duration-200
                           {{ $currentStatus === $statusKey ? 'bg-blue-950 text-gray-300 shadow-sm' : 'bg-gray-200 text-gray-800 hover:text-blue-100 hover:bg-blue-700' }}
                           focus:outline-none focus:ring-2 focus:ring-blue-500">
-                    {{ config('sales.statuses.' . $statusKey) }}
+                    {{ config('sales.list_views.' . $statusKey) ?? config('sales.statuses.' . $statusKey) }}
                 </a>
             @endcan
         @endforeach

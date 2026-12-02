@@ -124,6 +124,12 @@
         </main>
     </div>
 
+    @can('sales.view')
+        @can('sales.search')
+            <x-sale-details-modal />
+        @endcan
+    @endcan
+
     <!-- jQuery -->
     <script src="{{ asset('vendor/jquery/jquery-3.6.0.min.js') }}"></script>
 

@@ -7,12 +7,13 @@
     $shipmentIdEnteredStatus = \App\Enums\SaleStatus::ShipmentIdEntered->value;
     $shippedStatus = \App\Enums\SaleStatus::Shipped->value;
     $collectFromOfficeStatus = \App\Enums\SaleStatus::CollectFromOffice->value;
+    $isAllSold = $status === 'all-sold';
 @endphp
 
 <div class="w-full px-2 sm:px-4 lg:px-6">
     <div class="flex items-center justify-between py-6">
         <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-            Ship Ticket Sales ({{ $status }} )
+            Ship Ticket Sales ({{ config('sales.list_views.'.$status) ?? $status }} )
         </h2>
     </div>
     @if (session('success'))
@@ -112,6 +113,11 @@
             'WhatsApp',
             'Ship Name',
             'Journey',
+            $isAllSold ? 'Status' : null,
+            $isAllSold ? 'Ticket Count' : null,
+            $isAllSold ? 'Total Payable' : null,
+            $isAllSold ? 'Received Amount' : null,
+            $isAllSold ? 'Due Amount' : null,
             $status == $ticketPrintedStatus ? 'Address' : null,
             $status == $paymentVerifiedStatus ? 'Company' : null,
             $status == $paymentVerifiedStatus ? 'Received Amount' : null,
@@ -131,6 +137,7 @@
         :order="[]" :lengthMenu="[[10, 25, 50, 100], [10, 25, 50, 100]]" />
 
     <div id="saleStatusConfig" data-status="{{ $status }}" data-ticket-printed-status="{{ $ticketPrintedStatus }}"
+        data-all-sold-view="{{ $isAllSold ? 'true' : 'false' }}"
         data-payment-verified-status="{{ $paymentVerifiedStatus }}"
         data-shipment-id-entered-status="{{ $shipmentIdEnteredStatus }}" data-pending-status="{{ $pendingStatus }}"
         data-collect-from-office-status="{{ $collectFromOfficeStatus }}"

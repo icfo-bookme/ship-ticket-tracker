@@ -149,11 +149,22 @@ export function initializeSaleDetailsModal(table, selectDetails = sale => sale) 
         if (!trigger || !window.jQuery || !window.jQuery.fn.DataTable.isDataTable(table)) return;
         const sale = window.jQuery(table).DataTable().row(trigger.closest('tr')).data();
         if (sale) {
-            showSaleDetails(selectDetails(sale));
-            document.getElementById('saleReportDetailModal')?._openModal?.();
+            openSaleDetails(selectDetails(sale));
         }
     });
     document.addEventListener('keydown', event => {
         if (event.key === 'Escape') closeSaleDetails();
     });
+}
+
+export function openSaleDetails(sale) {
+    if (!sale) return;
+    showSaleDetails(sale);
+    const editLink = document.getElementById('saleDetailsEditLink');
+    if (editLink) {
+        editLink.hidden = !sale.edit_url;
+        if (sale.edit_url) editLink.href = sale.edit_url;
+        else editLink.removeAttribute('href');
+    }
+    document.getElementById('saleReportDetailModal')?._openModal?.();
 }

@@ -51,8 +51,10 @@ class SalesDataTableService
             'verifyby.verifiedByUser',
         ]);
 
-        $this->visibility->applyStatusVisibility($query, $status);
-        $this->visibility->excludeSalesWithActiveRefunds($query);
+        if ($status !== 'all-sold') {
+            $this->visibility->applyStatusVisibility($query, $status);
+            $this->visibility->excludeSalesWithActiveRefunds($query);
+        }
 
         $this->applyFilters($query, $request);
         $this->applySearch($query, (string) $request->input('search.value', ''));
@@ -91,8 +93,10 @@ class SalesDataTableService
         });
 
         $recordsTotalQuery = ShipTicketSale::query();
-        $this->visibility->applyStatusVisibility($recordsTotalQuery, $status);
-        $this->visibility->excludeSalesWithActiveRefunds($recordsTotalQuery);
+        if ($status !== 'all-sold') {
+            $this->visibility->applyStatusVisibility($recordsTotalQuery, $status);
+            $this->visibility->excludeSalesWithActiveRefunds($recordsTotalQuery);
+        }
 
         return response()->json([
             'draw' => $request->input('draw'),

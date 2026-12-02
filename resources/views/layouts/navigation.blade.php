@@ -22,6 +22,11 @@
             </div>
 
             <!-- Right Side -->
+            @can('sales.view')
+                @can('sales.search')
+                    <x-global-sale-search />
+                @endcan
+            @endcan
             <div class="hidden sm:flex sm:items-center gap-4">
                 <!-- Documentation Button -->
                 <a data-permission="documentation.view" href="{{ route('documentation') }}"

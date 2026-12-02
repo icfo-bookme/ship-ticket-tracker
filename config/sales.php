@@ -46,7 +46,12 @@ return [
         SaleStatus::ShipmentIdEntered->value => 'box',
     ],
 
+    'list_views' => [
+        'all-sold' => 'All Sold',
+    ],
+
     'tabs' => [
+        'all-sold',
         SaleStatus::Pending->value,
         SaleStatus::PaymentVerified->value,
         SaleStatus::TicketIssued->value,

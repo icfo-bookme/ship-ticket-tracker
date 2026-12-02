@@ -14,6 +14,7 @@ use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SaleDraftController;
 use App\Http\Controllers\Sales\SaleAuditLogController;
+use App\Http\Controllers\Sales\SaleSearchController;
 use App\Http\Controllers\Sales\SaleStatusCountController;
 use App\Http\Controllers\SalesSourceController;
 use App\Http\Controllers\ShipController;
@@ -42,6 +43,8 @@ Route::get('/dashboard', [DashboardController::class, 'index'])
     ->name('dashboard');
 
 Route::middleware('auth')->group(function () {
+    Route::get('sales/search', SaleSearchController::class)
+        ->middleware(['can:sales.view', 'can:sales.search'])->name('sales.search');
     Route::get('sales-status-counts', SaleStatusCountController::class)
         ->middleware('can:sales.view')
         ->name('sales.status-counts');
@@ -105,11 +108,11 @@ Route::middleware('auth')->group(function () {
 
         // Sales listing / status (each status needs its own sales.status.{status} permission)
         Route::get('/sales/{status}', [ShipTicketSaleController::class, 'pendingCS'])
-            ->where('status', implode('|', array_keys(config('sales.statuses'))))
+            ->where('status', implode('|', array_keys(array_merge(config('sales.statuses'), config('sales.list_views', [])))))
             ->middleware('sales.status')
             ->name('sales.data');
         Route::get('/sales/status/{status}', [ShipTicketSaleController::class, 'showPendingSales'])
-            ->where('status', implode('|', array_keys(config('sales.statuses'))))
+            ->where('status', implode('|', array_keys(array_merge(config('sales.statuses'), config('sales.list_views', [])))))
             ->middleware('sales.status')
             ->name('sales.index');
 

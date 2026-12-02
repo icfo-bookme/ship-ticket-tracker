@@ -38,6 +38,8 @@ it('shows a single all sold tab and matching overview columns without adding a w
         ->assertSee('data-all-sold-view="true"', false);
     $html = $response->getContent();
     expect(substr_count($html, route('sales.index', 'all-sold')))->toBe(1)
+        ->and(array_last(config('sales.tabs')))->toBe('all-sold')
+        ->and(strpos($html, route('sales.index', 'all-sold')))->toBeGreaterThan(strpos($html, route('sales.index', SaleStatus::CollectFromOffice->value)))
         ->and(config('sales.statuses'))->not->toHaveKey('all-sold')
         ->and(array_column(SaleStatus::cases(), 'value'))->not->toContain('all-sold');
     $response->assertSee('Ticket Count')->assertSee('Due Amount')->assertSee('Status');

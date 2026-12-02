@@ -51,7 +51,6 @@ return [
     ],
 
     'tabs' => [
-        'all-sold',
         SaleStatus::Pending->value,
         SaleStatus::PaymentVerified->value,
         SaleStatus::TicketIssued->value,
@@ -59,5 +58,6 @@ return [
         SaleStatus::ShipmentIdEntered->value,
         SaleStatus::Shipped->value,
         SaleStatus::CollectFromOffice->value,
+        'all-sold',
     ],
 ];

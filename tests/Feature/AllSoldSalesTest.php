@@ -74,9 +74,9 @@ it('lists each grouped sale once regardless of different member statuses', funct
 
 it('retains filters search sorting and bounded pagination on all sold', function () {
     $old = allSoldSale($this->package, $this->company, 'pending', ['customer_name' => 'Match Customer']);
-    $old->forceFill(['updated_at' => '2026-12-01 08:00:00'])->save();
+    $old->forceFill(['created_at' => '2026-12-01 08:00:00', 'updated_at' => '2026-12-03 08:00:00'])->save();
     $new = allSoldSale($this->package, $this->company, 'refunded', ['customer_name' => 'Match Customer']);
-    $new->forceFill(['updated_at' => '2026-12-02 08:00:00'])->save();
+    $new->forceFill(['created_at' => '2026-12-02 08:00:00', 'updated_at' => '2026-12-02 08:00:00'])->save();
     $otherPackage = ShipPackage::create(['ship_id' => $this->ship->id, 'name' => 'Cabin', 'price' => 700]);
     allSoldSale($otherPackage, $this->company);
     allSoldSale($this->package, $this->company, 'ticket-issued', ['journey_date' => '2026-12-11']);
@@ -120,6 +120,68 @@ it('grants all sold access to existing default privileged roles and newly seeded
     expect(Role::findByName('Manager', 'web')->hasPermissionTo('sales.status.all-sold'))->toBeTrue();
 });
 
+it('returns all refund requests newest first with ticket snapshots and unchanged amounts', function () {
+    $sale = allSoldSale($this->package, $this->company, 'ticket-printed');
+    $other = allSoldSale($this->package, $this->company);
+    $other->refunds()->create(['status' => 'completed', 'refunded_number_of_tickets' => 1, 'refunded_amount' => 999]);
+    $ids = [];
+    foreach (['cancelled', 'completed', 'requested'] as $status) {
+        $refund = $sale->refunds()->create([
+            'status' => $status, 'refunded_number_of_tickets' => 1, 'refunded_amount' => 500,
+            'due_adjusted_amount' => 100, 'customer_refund_amount' => 400,
+            'requested_at' => '2026-12-01 10:00:00',
+            'customer_refunded_at' => $status === 'completed' ? '2026-12-02 10:00:00' : null,
+        ]);
+        $refund->tickets()->create(['category_id' => $sale->categories->first()->id, 'category_name' => 'Deck',
+            'category_type' => 'return', 'purchased_quantity' => 2, 'refunded_quantity' => 1,
+            'unit_amount' => 500, 'gross_amount' => 500]);
+        $ids[] = $refund->id;
+    }
+    $data = $this->getJson(route('sales.data', ['status' => 'all-sold', 'search' => ['value' => $sale->id]]))
+        ->assertOk()->json('data');
+    $history = collect($data)->firstWhere('id', $sale->id)['refund_history'];
+    expect(array_column($history, 'id'))->toBe(array_reverse($ids))
+        ->and(array_column($history, 'status'))->toBe(['requested', 'completed', 'cancelled'])
+        ->and($history[0]['due_adjusted_amount'])->toBe('100.00')
+        ->and($history[0]['customer_refund_amount'])->toBe('400.00')
+        ->and($history[0]['tickets'][0]['category_type'])->toBe('return')
+        ->and($history[1]['customer_refunded_at'])->toBe('2026-12-02 10:00:00');
+    $this->get(route('sales.index', 'all-sold'))->assertOk()->assertSee('id="saleRefundHistoryModal"', false);
+    $user = User::factory()->create();
+    $user->givePermissionTo(collect(['sales.view', 'sales.status.all-sold'])->map(fn ($name) => Permission::findOrCreate($name, 'web'))->all());
+    $this->actingAs($user)->getJson(route('sales.data', ['status' => 'all-sold']))->assertOk()->assertJsonMissingPath('data.0.refund_history');
+    $this->get(route('sales.index', 'all-sold'))->assertOk()->assertDontSee('id="saleRefundHistoryModal"', false);
+});
+
+it('opens refund history for the selected row and clears old content with escaped values', function () {
+    $script = <<<'JS'
+    import assert from 'node:assert/strict';
+    import { renderRefundHistory, initializeRefundHistoryModal } from './resources/js/components/refund-history-modal.js';
+    const refunds = [{id: 7, status: 'completed', requested_at: '2026-12-01 10:00:00', customer_refunded_at: '2026-12-02 10:00:00', refunded_number_of_tickets: 1, refunded_amount: 500, due_adjusted_amount: 100, customer_refund_amount: 400, tickets: [{category_name:'<Deck>',category_type:'return',refunded_quantity:1}]}];
+    const html = renderRefundHistory(refunds);
+    for (const text of ['Completed','500.00','100.00','400.00','Return','&lt;Deck&gt;','2026-12-02']) assert.ok(html.includes(text));
+    assert.ok(!html.includes('<Deck>'));
+    assert.ok(renderRefundHistory([{id:8,status:'<unknown>',tickets:[]}]).includes('&lt;unknown&gt;'));
+    assert.ok(renderRefundHistory([{id:8,status:'partner_approved'}]).includes('Partner Approved'));
+    assert.ok(renderRefundHistory([{id:8,status:'cancelled'}]).includes('Cancelled'));
+    let opened=0, closed=0, row={id:42,refund_history:refunds};
+    const title={}, content={}, events={}, tableEvents={};
+    const modal={querySelector:()=>title,_openModal(){opened++;},_closeModal(){closed++;}};
+    globalThis.document={getElementById:id=>id==='saleRefundHistoryModal'?modal:content,addEventListener:(name,fn)=>events[name]=fn};
+    const jq=()=>({DataTable:()=>({row:()=>({data:()=>row})})}); jq.fn={DataTable:{isDataTable:()=>true}};
+    globalThis.window={jQuery:jq};
+    initializeRefundHistoryModal({addEventListener:(name,fn)=>tableEvents[name]=fn});
+    const event={target:{closest:()=>({closest:()=>({})})}};
+    tableEvents.click(event); assert.equal(title.textContent,'Sale #42 Refund History'); assert.ok(content.innerHTML.includes('Refund #7'));
+    row={id:43,refund_history:[]}; tableEvents.click(event);
+    assert.equal(title.textContent,'Sale #43 Refund History'); assert.ok(!content.innerHTML.includes('Refund #7')); assert.ok(content.innerHTML.includes('No refund requests'));
+    events.keydown({key:'Escape'}); assert.equal(opened,2); assert.equal(closed,1);
+    JS;
+    $process = new Process(['node', '--input-type=module', '-e', $script], base_path());
+    $process->mustRun();
+    expect($process->isSuccessful())->toBeTrue();
+});
+
 it('renders all sold status and financial columns with escaped labels', function () {
     $script = <<<'JS'
         const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:assert/strict');
@@ -138,6 +200,7 @@ it('renders all sold status and financial columns with escaped labels', function
         assert.equal(status.render('refunded'), 'Refunded');
         assert.match(status.render('pending', 'display'), /rounded-full.*bg-amber-100/);
         assert.match(status.render('refunded', 'display'), /bg-red-100.*>Refunded<\/span>/);
+        assert.match(status.render('partial-refunded', 'display'), /bg-red-100/);
         assert.ok(status.render('<unknown>', 'display').includes('&lt;unknown&gt;'));
         assert.ok(!status.render('<unknown>', 'display').includes('<unknown>'));
         assert.equal(status.render('pending', 'export'), 'Pending');
@@ -161,6 +224,16 @@ it('renders all sold status and financial columns with escaped labels', function
         permissions = new Set(['sales.pending.edit']);
         assert.ok(actions(sale).includes('editBtn'));
         assert.ok(!actions({...sale, status: 'ticket-issued'}).includes('editBtn'));
+        permissions = new Set(['sales.edit', 'refunds.view']);
+        assert.ok(!actions({...sale, refund_history: [{id: 1}]}).includes('refund-history-trigger'));
+        assert.ok(status.render('refunded', 'display', {...sale, refund_history: [{id: 1}]}).includes('refund-history-trigger'));
+        assert.ok(status.render('partial-refunded', 'display', {...sale, refund_history: [{id: 1}]}).includes('refund-history-trigger'));
+        assert.ok(!status.render('refunded', 'export', {...sale, refund_history: [{id: 1}]}).includes('refund-history-trigger'));
+        assert.ok(!status.render('pending', 'display', sale).includes('refund-history-trigger'));
+        assert.ok(!actions(sale).includes('refund-history-trigger'));
+        permissions = new Set(['sales.edit']);
+        assert.ok(!actions({...sale, refund_history: [{id: 1}]}).includes('refund-history-trigger'));
+        assert.ok(!status.render('refunded', 'display', {...sale, refund_history: [{id: 1}]}).includes('refund-history-trigger'));
         JS;
     $process = new Process(['node', '-e', $script], base_path());
     $process->mustRun();

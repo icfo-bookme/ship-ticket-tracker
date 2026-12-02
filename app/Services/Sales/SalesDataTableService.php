@@ -56,6 +56,11 @@ class SalesDataTableService
             $this->visibility->excludeSalesWithActiveRefunds($query);
         }
 
+        $canViewRefundHistory = $status === 'all-sold' && $request->user()->can('refunds.view');
+        if ($canViewRefundHistory) {
+            $query->with('refunds.tickets');
+        }
+
         $this->applyFilters($query, $request);
         $this->applySearch($query, (string) $request->input('search.value', ''));
 
@@ -65,15 +70,33 @@ class SalesDataTableService
         $length = $requestedLength < 1 ? 10 : min($requestedLength, 100);
 
         $sortDirection = $request->input('sort') === 'oldest' ? 'asc' : 'desc';
+        $sortColumn = $status === 'all-sold' ? 'created_at' : 'updated_at';
 
         $sales = $query
-            ->orderBy('updated_at', $sortDirection)
+            ->orderBy($sortColumn, $sortDirection)
             ->orderBy('id', $sortDirection)
             ->skip($start)
             ->take($length)
             ->get();
 
-        $sales->each(function (ShipTicketSale $sale): void {
+        $sales->each(function (ShipTicketSale $sale) use ($canViewRefundHistory): void {
+            if ($canViewRefundHistory) {
+                $sale->setAttribute('refund_history', $sale->refunds->sortByDesc('id')->map(fn ($refund): array => [
+                    'id' => $refund->id,
+                    'status' => $refund->status,
+                    'requested_at' => $refund->requested_at?->format('Y-m-d H:i:s'),
+                    'customer_refunded_at' => $refund->customer_refunded_at?->format('Y-m-d H:i:s'),
+                    'refunded_number_of_tickets' => $refund->refunded_number_of_tickets,
+                    'refunded_amount' => $refund->refunded_amount,
+                    'due_adjusted_amount' => $refund->due_adjusted_amount,
+                    'customer_refund_amount' => $refund->customer_refund_amount,
+                    'tickets' => $refund->tickets->map(fn ($ticket): array => [
+                        'category_name' => $ticket->category_name,
+                        'category_type' => $ticket->category_type,
+                        'refunded_quantity' => $ticket->refunded_quantity,
+                    ])->all(),
+                ])->values()->all());
+            }
             $sale->setAttribute('ticket_count', (int) $sale->categories->sum('quantity'));
             $sale->setAttribute('ticket_value', $sale->ticket_value);
             $sale->setAttribute('whatsapp_display', $sale->whatsapp ?: $sale->whatsapp_username);

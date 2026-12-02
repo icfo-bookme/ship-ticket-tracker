@@ -154,6 +154,14 @@
 
     @vite(['resources/js/pages/sale-status.js'])
 
+    @if ($isAllSold)
+        @can('refunds.view')
+            <x-entity-modal id="saleRefundHistoryModal" title="Refund History" maxWidth="4xl" :hideFooter="true">
+                <div id="saleRefundHistoryContent" class="flex flex-col gap-3 p-5 text-gray-900 dark:text-white"></div>
+            </x-entity-modal>
+        @endcan
+    @endif
+
     <x-entity-modal id="proofImageModal" title="Payment Proof" maxWidth="2xl" :hideFooter="true">
         <div class="p-4 flex items-center justify-center bg-gray-50 dark:bg-gray-800">
             <img id="proofImageModalImg" src="" alt="Payment proof"

@@ -1,6 +1,7 @@
 import { initializeDataTable } from '../services/data-table.js';
 import { can } from '../services/authorization.js';
 import { initializeSalePackageFilter } from '../services/sale-package-filter.js';
+import { initializeRefundHistoryModal } from '../components/refund-history-modal.js';
 const configElement = document.getElementById('saleStatusConfig');
 const config = {
     status: configElement?.dataset.status || '',
@@ -326,7 +327,7 @@ function renderCreatedAt(value, type) {
     </div>`;
 }
 
-function renderSaleStatusBadge(value, type) {
+function renderSaleStatusBadge(value, type, sale) {
     const label = config.statusLabels[value] || value || 'Not available';
     if (type !== 'display') return label;
 
@@ -338,12 +339,17 @@ function renderSaleStatusBadge(value, type) {
         shipment_id_entered: 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200',
         shipped: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200',
         collect_from_office: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
-        'partial-refunded': 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200',
+        'partial-refunded': 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200',
         refunded: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200',
     };
     const color = colors[value] || 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200';
 
-    return `<span class="inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${color}">${escapeHtml(label)}</span>`;
+    const badge = `<span class="inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${color}">${escapeHtml(label)}</span>`;
+    const historyButton = config.allSoldView && sale?.refund_history?.length && can('refunds.view')
+        ? '<button type="button" class="refund-history-trigger rounded bg-red-600 px-2 py-1 text-sm font-semibold text-white hover:bg-red-700">Refund History</button>'
+        : '';
+
+    return historyButton ? `<div class="flex flex-col items-center gap-2">${badge}${historyButton}</div>` : badge;
 }
 
 function renderJourney(sale, type) {
@@ -510,6 +516,7 @@ const filters = () => ({
     journey_date_to: journeyDateToFilter.value,
 });
 initializeDataTable({ table: salesTable, columns, createdRow, filters });
+if (config.allSoldView && can('refunds.view')) initializeRefundHistoryModal(salesTable);
 
 if (config.status === config.shipmentIdEnteredStatus) {
     bulkMarkShippedButton?.addEventListener('click', markSelectedSalesAsShipped);

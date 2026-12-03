@@ -31,7 +31,8 @@
     @foreach ($sales as $sale)
         <section class="entry">
             <p>Name: {{ $sale->customer_name }}</p>
-            <p class="shipment-id">Shipment ID: {{ $sale->shipment->shipment_id }}</p>
+            <p>Courier: {{ $sale->delivery_by_sundarban ? 'Sundarban Courier' : 'Steadfast' }}</p>
+            <p class="shipment-id">{{ $sale->delivery_by_sundarban ? 'Delivery by Sundarban' : 'Shipment ID: '.$sale->shipment->shipment_id }}</p>
         </section>
     @endforeach
 

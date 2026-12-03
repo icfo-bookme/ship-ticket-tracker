@@ -302,7 +302,8 @@ class ShipTicketSaleController extends Controller
             ->whereIn('id', $saleIds)
             ->where('status', SaleStatus::ShipmentIdEntered->value)
             ->whereHas('printedTickets')
-            ->whereHas('shipment', fn (Builder $shipment): Builder => $shipment->whereNotNull('shipment_id'))
+            ->whereHas('shipment', fn (Builder $shipment): Builder => $shipment->whereNotNull('shipment_id')
+                ->orWhere('ship_ticket_sales.delivery_by_sundarban', true))
             ->orderBy('id')
             ->get();
 

@@ -135,6 +135,22 @@ class ShipTicketSaleService
             $sale = $sale->newQuery()->lockForUpdate()->findOrFail($sale->getKey());
             $before = $this->auditLogs->snapshot($sale);
 
+            $courier = (bool) ($data['delivery_by_sundarban'] ?? $sale->delivery_by_sundarban);
+            if ($courier !== (bool) $sale->delivery_by_sundarban) {
+                $groupId = $sale->printedTickets()->latest('id')->value('group_by_id') ?? $sale->id;
+                $grouping = app(SaleGroupingService::class);
+                $candidate = clone $sale;
+                $candidate->delivery_by_sundarban = $courier;
+                $groupError = $grouping->incompatibleSalesMessage($candidate, $grouping->groupSales($groupId));
+                if ($groupError !== null) {
+                    throw ValidationException::withMessages(['delivery_by_sundarban' => $groupError]);
+                }
+            }
+            if ($courier !== (bool) $sale->delivery_by_sundarban && ($sale->shipment()->exists()
+                || in_array($sale->status, [SaleStatus::ShipmentIdEntered->value, SaleStatus::Shipped->value], true))) {
+                throw ValidationException::withMessages(['delivery_by_sundarban' => 'Courier cannot be changed after parcel creation.']);
+            }
+
             if ($sale->refunds()->whereNotNull('adjustment_started_at')->exists()) {
                 throw ValidationException::withMessages(['sale' => 'The original sale is locked because its refund has been used on another sale.']);
             }
@@ -171,6 +187,7 @@ class ShipTicketSaleService
                 'address' => $data['address'] ?? null,
                 'collect_from_office' => $data['collect_from_office'],
                 'collect_from_coxsbazar' => $data['collect_from_coxsbazar'] ?? false,
+                'delivery_by_sundarban' => $courier,
                 'ship_id' => $data['ship_id'],
                 'company_id' => $data['company_id'],
                 'journey_date' => $data['journey_date'],
@@ -203,9 +220,9 @@ class ShipTicketSaleService
             if (array_key_exists('shipment_id', $data)) {
                 $shipmentId = trim((string) $data['shipment_id']);
 
-                if ($shipmentId === '') {
+                if ($shipmentId === '' && ! $sale->delivery_by_sundarban) {
                     $sale->shipment()->delete();
-                } else {
+                } elseif ($shipmentId !== '') {
                     $sale->shipment()->updateOrCreate([], ['shipment_id' => $shipmentId]);
                 }
             }

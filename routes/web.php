@@ -43,6 +43,10 @@ Route::get('/dashboard', [DashboardController::class, 'index'])
     ->name('dashboard');
 
 Route::middleware('auth')->group(function () {
+    Route::get('all-refunds', [\App\Http\Controllers\AllRefundsController::class, 'index'])
+        ->middleware('can:refunds.view')->name('refunds.all');
+    Route::get('all-refunds/data', [\App\Http\Controllers\AllRefundsController::class, 'data'])
+        ->middleware('can:refunds.view')->name('refunds.all.data');
     Route::get('sales/search', SaleSearchController::class)
         ->middleware(['can:sales.view', 'can:sales.search'])->name('sales.search');
     Route::get('sales-status-counts', SaleStatusCountController::class)

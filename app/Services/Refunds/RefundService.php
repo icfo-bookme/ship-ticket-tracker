@@ -280,14 +280,14 @@ class RefundService
         return $customerRefundAmount;
     }
 
-    public function approve(Refund $refund): void
+    public function approve(Refund $refund, string $portalRefundDate): void
     {
-        $this->auditLogs->capture($refund, function (Refund $locked): void {
-            $this->performApprove($locked);
+        $this->auditLogs->capture($refund, function (Refund $locked) use ($portalRefundDate): void {
+            $this->performApprove($locked, $portalRefundDate);
         }, 'status_changed');
     }
 
-    private function performApprove(Refund $refund): void
+    private function performApprove(Refund $refund, string $portalRefundDate): void
     {
         if ($refund->status !== RefundStatus::Requested->value) {
             throw ValidationException::withMessages([
@@ -298,6 +298,7 @@ class RefundService
         $refund->update([
             'status' => RefundStatus::PartnerApproved->value,
             'partner_received_at' => now(),
+            'portal_refund_date' => $portalRefundDate,
         ]);
     }
 

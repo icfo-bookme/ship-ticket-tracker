@@ -10,6 +10,7 @@ export function renderRefundHistory(refunds) {
         const fields = [
             ['Type', refund.refund_type || 'Not specified'],
             ['Request Date', refund.requested_at || 'Not specified'],
+            ['Portal Refund Date', refund.portal_refund_date || '—'],
             ['Tickets', refund.refunded_number_of_tickets],
             ['Refund Amount', money(refund.refunded_amount)],
             ['Due Adjusted Amount', money(refund.due_adjusted_amount)],

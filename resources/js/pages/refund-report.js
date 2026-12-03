@@ -1,10 +1,14 @@
 import { initializeDataTable } from '../services/data-table.js';
 import { refreshDataTable } from '../services/api.js';
 import { escapeHtml } from '../utils/escape-html.js';
+import { renderPortalRefundDate } from '../utils/refund-date.js';
+import { renderRefundStatusBadge } from '../utils/refund-status.js';
 
 const table = document.getElementById('refundReportTable');
+const allRefunds = document.getElementById('refundReportPage')?.dataset.allRefunds === 'true';
 if (table) {
     const filterIds = [
+        ...(allRefunds ? ['refundReportStatus', 'refundReportPortalFrom', 'refundReportPortalTo'] : []),
         'refundReportCompanyError', 'refundReportShip',
         'refundReportCompany',
         'refundReportType',
@@ -20,6 +24,9 @@ if (table) {
         'refundReportReturnTo',
     ];
     const filters = () => ({
+        ...(allRefunds ? { status: document.getElementById('refundReportStatus').value,
+            portal_from: document.getElementById('refundReportPortalFrom').value,
+            portal_to: document.getElementById('refundReportPortalTo').value } : {}),
         company_error_only: document.getElementById('refundReportCompanyError').value,
         ship_id: document.getElementById('refundReportShip').value,
         company_id: document.getElementById('refundReportCompany').value,
@@ -39,8 +46,15 @@ if (table) {
         { data: 'id' },
         { data: 'sales_id' },
         { data: null, render: (data, type, row) => type === 'display' ? escapeHtml(row.customer_name) : row.customer_name },
+        ...(allRefunds ? [
+            { data: 'customer_mobile', render: value => escapeHtml(value || '—') },
+            { data: 'journey_date', render: renderPortalRefundDate },
+            { data: 'return_date', render: renderPortalRefundDate },
+            { data: 'requested_at', render: formatDateTime },
+        ] : []),
         { data: 'ship_name', render: (data) => escapeHtml(data || 'N/A') },
         { data: 'refunded_at', render: formatDateTime },
+        { data: 'portal_refund_date', defaultContent: '', render: renderPortalRefundDate },
         { data: 'refund_type' },
         { data: 'refunded_number_of_tickets' },
         { data: 'gross_refund_amount', render: formatMoney },
@@ -53,7 +67,7 @@ if (table) {
         { data: 'customer_refund_paid', render: formatMoney },
         { data: 'refund_adjusted_amount', render: formatMoney },
         { data: 'remaining_refund_amount', render: formatMoney },
-        { data: 'status', render: (data, type, row) => type !== 'display' ? data : `${escapeHtml(String(data || 'N/A').replaceAll('_', ' '))}<div class="text-xs font-semibold text-blue-700">${escapeHtml(row.settlement_label || '')}</div>${row.company_error ? '<span class="rounded bg-red-100 px-2 py-1 text-xs text-red-700">Company Error</span>' : ''}` },
+        { data: 'status', render: (data, type, row) => type !== 'display' ? data : `${allRefunds ? renderRefundStatusBadge(data) : escapeHtml(String(data || 'N/A').replaceAll('_', ' '))}<div class="text-xs font-semibold text-blue-700">${escapeHtml(row.settlement_label || '')}</div>${row.company_error ? '<span class="rounded bg-red-100 px-2 py-1 text-xs text-red-700">Company Error</span>' : ''}` },
         {
             data: null,
             orderable: false,
@@ -147,7 +161,9 @@ function showRefundDetails(refund) {
         ['Company', refund.company_name],
         ['Ship', refund.ship_name],
         ['Journey Date', refund.journey_date],
+        ...(allRefunds ? [['Return Date', refund.return_date]] : []),
         ['Requested At', refund.requested_at],
+        ['Portal Refund Date', refund.portal_refund_date || '—'],
         ['Refunded At', refund.refunded_at],
         ['Refund Type / Status', `${refund.refund_type} / ${refund.status}`],
         ['Settlement', refund.settlement_label],

@@ -34,6 +34,7 @@ class Refund extends Model
         'company_retained_amount',
         'requested_at',
         'partner_received_at',
+        'portal_refund_date',
         'customer_refunded_at',
         'remark',
         'refund_payment_details',
@@ -53,6 +54,7 @@ class Refund extends Model
         'company_retained_amount' => 'decimal:2',
         'requested_at' => 'datetime',
         'partner_received_at' => 'datetime',
+        'portal_refund_date' => 'date:Y-m-d',
         'customer_refunded_at' => 'datetime',
     ];
 

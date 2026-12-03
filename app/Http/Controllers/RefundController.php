@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\RefundStatus;
+use App\Http\Requests\Refunds\ApproveRefundRequest;
 use App\Http\Requests\Refunds\FullRefundRequest;
 use App\Http\Requests\Refunds\PartialRefundRequest;
 use App\Http\Requests\Refunds\SaveRefundPaymentDetailsRequest;
@@ -158,10 +159,10 @@ class RefundController extends Controller
         return response()->json(['success' => true, 'message' => 'Customer refund completed.']);
     }
 
-    public function approve(int $id)
+    public function approve(ApproveRefundRequest $request, int $id): \Illuminate\Http\JsonResponse
     {
         $refund = Refund::findOrFail($id);
-        $this->refunds->approve($refund);
+        $this->refunds->approve($refund, $request->validated('portal_refund_date'));
 
         return response()->json([
             'success' => true,

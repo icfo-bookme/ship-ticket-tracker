@@ -69,6 +69,7 @@ function showSaleDetails(sale) {
         ['Return Date', formatDate(sale.return_date)],
         ['Created Date', formatDate(sale.created_at)],
         ['Status', sale.status],
+        ['Delivery Method', sale.delivery_method],
         ['Tickets', sale.ticket_count],
         ['Ticket Price', formatCurrency(sale.ticket_value)],
         ['Other Fee', formatCurrency(sale.other_fee)],

@@ -90,6 +90,12 @@
                                 </svg>
                             </button>
                             <div id="refund-dropdown-list" class="mt-1 space-y-1 pl-8 hidden">
+                                @can('refunds.view')
+                                    <a href="{{ route('refunds.all') }}" class="flex items-center rounded-lg px-3 py-2 text-sm font-medium text-gray-600 hover:bg-blue-50 {{ request()->routeIs('refunds.all') ? 'bg-blue-100 text-blue-600' : '' }}">
+                                        <span class="mr-3 h-1.5 w-1.5 rounded-full bg-blue-500"></span>
+                                        <span class="sidebar-text whitespace-nowrap">All Refunds</span>
+                                    </a>
+                                @endcan
                                 <!-- Make Refund Link -->
                                 @can('refunds.create')
                                     <a href="/refunds/create"

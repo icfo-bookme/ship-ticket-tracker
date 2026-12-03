@@ -157,10 +157,6 @@ it('returns a failure when steadfast does not provide a consignment id', functio
     ]);
 
     $steadfast = \Mockery::mock(SteadfastService::class);
-    $steadfast->shouldReceive('statusByInvoice')
-        ->once()
-        ->with('TICKET-'.$sale->id)
-        ->andReturn(['http_status' => 404, 'body' => ['status' => 404]]);
     $steadfast->shouldReceive('createOrder')
         ->once()
         ->andReturn(['data' => []]);
@@ -178,7 +174,7 @@ it('returns a failure when steadfast does not provide a consignment id', functio
         ->and(Shipment::count())->toBe(0);
 });
 
-it('does not create a duplicate parcel when the invoice already exists remotely', function () {
+it('reuses an existing local consignment without creating a duplicate parcel', function () {
     $sale = workflowSale($this->ship, $this->company, ['status' => 'ticket-printed']);
     PrintedTicket::create([
         'sales_id' => $sale->id,
@@ -187,18 +183,16 @@ it('does not create a duplicate parcel when the invoice already exists remotely'
     ]);
 
     $steadfast = Mockery::mock(SteadfastService::class);
-    $steadfast->shouldReceive('statusByInvoice')
-        ->once()
-        ->with('TICKET-'.$sale->id)
-        ->andReturn(['http_status' => 200, 'body' => ['status' => 200, 'delivery_status' => 'pending']]);
+    Shipment::create(['ticket_id' => $sale->id, 'shipment_id' => 'EXISTING-123']);
     $steadfast->shouldNotReceive('createOrder');
 
     $service = new SaleStatusWorkflowService($steadfast, app(SaleGroupingService::class), app(SaleFinancialService::class));
     $result = $service->verify($sale->id, 'shipment_id_entered');
 
-    expect($result['success'])->toBeFalse()
-        ->and($sale->fresh()->status)->toBe('ticket-printed')
-        ->and(Shipment::count())->toBe(0);
+    expect($result['success'])->toBeTrue()
+        ->and($sale->fresh()->status)->toBe('shipment_id_entered')
+        ->and(Shipment::count())->toBe(1)
+        ->and($sale->fresh()->shipment->shipment_id)->toBe('EXISTING-123');
 });
 
 it('stores the consignment id from a single order response', function () {
@@ -210,9 +204,6 @@ it('stores the consignment id from a single order response', function () {
     ]);
 
     $steadfast = Mockery::mock(SteadfastService::class);
-    $steadfast->shouldReceive('statusByInvoice')
-        ->once()
-        ->andReturn(['http_status' => 404, 'body' => ['status' => 404]]);
     $steadfast->shouldReceive('createOrder')
         ->once()
         ->andReturn(['status' => 200, 'consignment' => ['consignment_id' => 987654]]);
@@ -234,9 +225,6 @@ it('does not save a consignment when the single response marks the order as fail
     ]);
 
     $steadfast = Mockery::mock(SteadfastService::class);
-    $steadfast->shouldReceive('statusByInvoice')
-        ->once()
-        ->andReturn(['http_status' => 404, 'body' => ['status' => 404]]);
     $steadfast->shouldReceive('createOrder')
         ->once()
         ->andReturn(['status' => 400, 'message' => 'Invalid recipient phone']);
@@ -318,7 +306,7 @@ it('marks every sale in an office collection group as collected', function () {
 it('creates a courier parcel for same-whatsapp grouped sales with different addresses', function () {
     $mainSale = workflowSale($this->ship, $this->company, ['status' => 'ticket-printed']);
     $differentAddressSale = workflowSale($this->ship, $this->company, [
-        'status' => 'ticket-issued',
+        'status' => 'ticket-printed',
         'address' => '44 Avenue, Dhaka',
     ]);
     PrintedTicket::create([
@@ -333,10 +321,6 @@ it('creates a courier parcel for same-whatsapp grouped sales with different addr
     ]);
 
     $steadfast = Mockery::mock(SteadfastService::class);
-    $steadfast->shouldReceive('statusByInvoice')
-        ->once()
-        ->with('TICKET-'.$mainSale->id)
-        ->andReturn(['http_status' => 404, 'body' => ['status' => 404]]);
     $steadfast->shouldReceive('createOrder')
         ->once()
         ->andReturn(['status' => 200, 'consignment' => ['consignment_id' => 987654]]);

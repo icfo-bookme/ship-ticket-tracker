@@ -1,9 +1,12 @@
 import { initializeRefundAdjustment } from '../components/refund-adjustment.js';
+import { editExtraBalance } from '../utils/edit-extra-balance.js';
 
 const configElement = document.getElementById('editSaleConfig');
 const config = {
     passengerCount: Number(configElement?.dataset.passengerCount || 0),
     paymentCount: Number(configElement?.dataset.paymentCount || 0),
+    extraRefundedAmount: Number(configElement?.dataset.extraRefundedAmount || 0),
+    extraRefundPendingAmount: Number(configElement?.dataset.extraRefundPendingAmount || 0),
     pdfPrefix: configElement?.dataset.pdfPrefix || 'whatsapp',
     nextPdfNumber: Number(configElement?.dataset.nextPdfNumber || 1),
     maximumBirthDate: configElement?.dataset.maximumBirthDate || '',
@@ -363,11 +366,13 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('total_payable').value = totalPayable.toFixed(2);
         refundAdjustment?.updateConstraints();
 
-        const extraReceivedAmount = Math.max(0, totalReceived - totalPayable);
-        document.getElementById('extra_received_amount').value = extraReceivedAmount.toFixed(2);
+        const extraBalance = editExtraBalance(totalReceived, totalPayable, config.extraRefundedAmount, config.extraRefundPendingAmount);
+        document.getElementById('extra_received_amount').value = extraBalance.extraReceived.toFixed(2);
+        const extraAvailable = document.getElementById('extra_available_amount');
+        if (extraAvailable) extraAvailable.textContent = extraBalance.extraAvailable.toFixed(2);
 
         // Pending BFTN is tracked separately, not as customer due.
-        const dueAmount = Math.max(0, totalPayable - totalReceived - pendingBftnAmount);
+        const dueAmount = Math.max(0, totalPayable - totalReceived - pendingBftnAmount + config.extraRefundedAmount);
         document.getElementById('due_amount').value = dueAmount.toFixed(2);
 
         // Update payment count
@@ -619,6 +624,14 @@ document.addEventListener('DOMContentLoaded', () => {
         const officeCollection = checkboxes.some(checkbox => checkbox.checked);
         addressWrapper.classList.toggle('hidden', officeCollection);
         address.required = !officeCollection;
+        const courier = document.getElementById('delivery_by_sundarban');
+        const defaultValue = document.getElementById('sundarbanDeliveryDefault');
+        if (courier && defaultValue) {
+            if (!courier.dataset.locked) courier.dataset.locked = courier.disabled ? 'true' : 'false';
+            courier.disabled = officeCollection || courier.dataset.locked === 'true';
+            if (officeCollection && courier.dataset.locked !== 'true') courier.checked = false;
+            defaultValue.value = courier.dataset.locked === 'true' && courier.checked ? '1' : '0';
+        }
     };
 
     checkboxes.forEach(checkbox => checkbox.addEventListener('change', () => {

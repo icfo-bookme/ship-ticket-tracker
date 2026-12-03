@@ -37,12 +37,12 @@
 
             @php
                 $tableHeadings = $refundStatus === 'completed' ? [
-                    'ID', 'Customer Name', 'Ship Name', 'Journey Date',
+                    'ID', 'Customer Name', 'Ship Name', 'Journey Date', 'Portal Refund Date',
                     'Purchase Num Of Tickets', 'Refunded Num Of Tickets', 'Gross Amount',
                     'Customer Refund', 'Partner Share', 'Company Retained', 'Due Adjusted',
                     'Final Customer Refund', 'Settlement / New Sale', 'Status', 'Action',
                 ] : [
-                    'Request ID', 'Sale ID', 'Customer', 'Journey Date', 'Type',
+                    'Request ID', 'Sale ID', 'Customer', 'Journey Date', 'Portal Refund Date', 'Type',
                     'Total Purchase Tickets', 'Total Refund Tickets', 'Gross Amount',
                     'Customer Refund', 'Partner Share', 'Company Retained', 'Due Adjusted', 'Final Customer Refund',
                 ];
@@ -60,6 +60,9 @@
         </div>
     </div>
     @include('refund.refundModal')
+    @can('refunds.approve')
+        <x-refund-approval-modal />
+    @endcan
     <x-entity-modal id="refundPaymentDetailsModal" title="Refund Payment Details" formId="refundPaymentDetailsForm" submitText="Save Details">
         <form id="refundPaymentDetailsForm" class="flex flex-col gap-3 p-4">
             <label for="refundPaymentDetailsInput" class="text-sm font-medium text-gray-700 dark:text-gray-200">Payment Details</label>

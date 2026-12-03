@@ -60,13 +60,13 @@
         <section class="overflow-x-auto rounded-lg bg-white p-5 shadow">
             <h2 class="mb-4 font-semibold text-gray-900">Completed Refund History</h2>
             <table class="min-w-full text-left text-sm">
-                <thead><tr class="border-b text-gray-500"><th class="p-2">ID</th><th class="p-2">Tickets</th><th class="p-2">Gross</th><th class="p-2">Due Adjusted</th><th class="p-2">Final Refund</th><th class="p-2">Payment Details</th><th class="p-2">Completed</th></tr></thead>
+                <thead><tr class="border-b text-gray-500"><th class="p-2">ID</th><th class="p-2">Tickets</th><th class="p-2">Gross</th><th class="p-2">Due Adjusted</th><th class="p-2">Final Refund</th><th class="p-2">Payment Details</th><th class="p-2">Completed</th><th class="p-2">Portal Refund Date</th></tr></thead>
                 <tbody>
                     @foreach ($completedRefunds as $refund)
                         @php($settlement = $refund->settlementSummary())
                         @if ($refund->companyErrorRefund)
                             <tr class="border-b bg-red-50 dark:bg-red-900/20">
-                                <td colspan="7" class="p-3 text-red-800 dark:text-red-200">
+                                <td colspan="8" class="p-3 text-red-800 dark:text-red-200">
                                     <strong>Company Error ? {{ $refund->companyErrorRefund->loss_type === 'partner_share' ? 'Partner Share Loss' : 'Custom Loss' }}</strong>
                                     <p>{{ $refund->companyErrorRefund->loss_percent }}% ? Company loss: {{ number_format((float) $refund->companyErrorRefund->loss_amount, 2) }}</p>
                                     <p class="whitespace-pre-wrap">{{ $refund->companyErrorRefund->reason }}</p>
@@ -75,7 +75,7 @@
                             </tr>
                         @endif
                         <tr class="border-b bg-blue-50 dark:bg-blue-900/20">
-                            <td colspan="7" class="p-3">
+                            <td colspan="8" class="p-3">
                                 <span class="font-semibold text-blue-800 dark:text-blue-200">{{ $settlement['settlement_label'] }}</span>
                                 <span class="ml-2 text-sm">Paid: {{ number_format($settlement['customer_refund_paid'], 2) }} · Adjusted: {{ number_format($settlement['refund_adjusted_amount'], 2) }}</span>
                                 @foreach ($settlement['adjustment_references'] as $reference)
@@ -83,7 +83,7 @@
                                 @endforeach
                             </td>
                         </tr>
-                        <tr class="border-b"><td class="p-2">{{ $refund->id }}</td><td class="p-2">{{ $refund->refunded_number_of_tickets }}</td><td class="p-2">{{ number_format((float) $refund->gross_refund_amount, 2) }}</td><td class="p-2">{{ number_format((float) $refund->due_adjusted_amount, 2) }}</td><td class="bg-red-100 p-2 font-semibold text-red-700">{{ number_format((float) $refund->customer_refund_amount, 2) }}</td><td class="max-w-xs whitespace-pre-wrap p-2">{{ $refund->refund_payment_details ?? 'N/A' }}</td><td class="p-2">{{ $refund->customer_refunded_at?->format('Y-m-d H:i') ?? 'N/A' }}</td></tr>
+                        <tr class="border-b"><td class="p-2">{{ $refund->id }}</td><td class="p-2">{{ $refund->refunded_number_of_tickets }}</td><td class="p-2">{{ number_format((float) $refund->gross_refund_amount, 2) }}</td><td class="p-2">{{ number_format((float) $refund->due_adjusted_amount, 2) }}</td><td class="bg-red-100 p-2 font-semibold text-red-700">{{ number_format((float) $refund->customer_refund_amount, 2) }}</td><td class="max-w-xs whitespace-pre-wrap p-2">{{ $refund->refund_payment_details ?? 'N/A' }}</td><td class="p-2">{{ $refund->customer_refunded_at?->format('Y-m-d H:i') ?? 'N/A' }}</td><td class="p-2">{{ $refund->portal_refund_date?->format('Y-m-d') ?? '—' }}</td></tr>
                     @endforeach
                 </tbody>
             </table>

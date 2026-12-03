@@ -196,7 +196,7 @@ it('rolls back both tables when audit persistence fails', function () {
 it('retains company loss throughout approvals and completion without counting gross refunds twice', function () {
     $this->postJson(route('refunds.partial', $this->sale), $this->payload)->assertOk();
     $refund = Refund::query()->sole();
-    $this->postJson(route('refunds.approve', $refund))->assertOk();
+    $this->postJson(route('refunds.approve', $refund), ['portal_refund_date' => now()->toDateString()])->assertOk();
     $this->getJson(route('company-loss-reports.data'))->assertOk()
         ->assertJsonPath('totals.pending_loss', 200)->assertJsonPath('totals.completed_loss', 0);
     $this->postJson(route('refunds.payment-details', $refund), ['refund_payment_details' => 'Cash at office'])->assertOk();

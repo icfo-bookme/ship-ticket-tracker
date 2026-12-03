@@ -65,7 +65,7 @@ class SaleGroupingService
 
         return ShipTicketSale::query()
             ->whereIn('id', $saleIds)
-            ->get(['id', 'status', 'collect_from_office', 'collect_from_coxsbazar', 'whatsapp', 'whatsapp_username', 'address']);
+            ->get(['id', 'status', 'collect_from_office', 'collect_from_coxsbazar', 'delivery_by_sundarban', 'whatsapp', 'whatsapp_username', 'address']);
     }
 
     public function courierParcelGroupFailureMessage(Collection $sales): ?string
@@ -76,6 +76,10 @@ class SaleGroupingService
         }
 
         $contactIdentities = $sales->map(fn (ShipTicketSale $sale): ?string => $this->contactIdentity($sale));
+
+        if ($sales->pluck('delivery_by_sundarban')->unique()->count() !== 1) {
+            return 'Sales using different couriers cannot be grouped together.';
+        }
 
         if ($contactIdentities->contains(null) || $contactIdentities->unique()->count() !== 1) {
             return 'All courier sales in a parcel group must use the same WhatsApp number or username.';
@@ -107,6 +111,9 @@ class SaleGroupingService
 
     private function salesCanGroup(ShipTicketSale $sale, ShipTicketSale $groupSale): bool
     {
+        if ((bool) $sale->delivery_by_sundarban !== (bool) $groupSale->delivery_by_sundarban) {
+            return false;
+        }
         if ($this->contactIdentity($sale) === null
             || $this->contactIdentity($sale) !== $this->contactIdentity($groupSale)) {
             return false;
@@ -126,6 +133,9 @@ class SaleGroupingService
 
     private function pairFailureMessage(ShipTicketSale $sale, ShipTicketSale $otherSale): ?string
     {
+        if ((bool) $sale->delivery_by_sundarban !== (bool) $otherSale->delivery_by_sundarban) {
+            return 'Sales using different couriers cannot be grouped together.';
+        }
         if ($this->contactIdentity($sale) !== $this->contactIdentity($otherSale)) {
             return 'Both sales must share the same WhatsApp number or username before grouping.';
         }

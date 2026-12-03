@@ -456,6 +456,11 @@
                     </div>
 
                     <div id="addressFieldWrapper">
+                        <div id="sundarbanDeliveryWrapper" class="mb-2 flex items-center gap-2">
+                            <input type="hidden" name="delivery_by_sundarban" value="0">
+                            <input type="checkbox" id="delivery_by_sundarban" name="delivery_by_sundarban" value="1" @checked(old('delivery_by_sundarban', false)) class="rounded border-gray-300 text-blue-600">
+                            <label for="delivery_by_sundarban" class="text-sm font-medium">Delivery by Sundarban Courier</label>
+                        </div>
                         <label class="block text-[12px] font-medium text-gray-700 dark:text-gray-300 mb-2">
                             Full Address
                             <span class="text-xs text-gray-500">(Format: Fla# A1, House# 17/1, Road# 3/A, Dhanmondi,

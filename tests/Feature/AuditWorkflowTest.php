@@ -33,6 +33,7 @@ beforeEach(function () {
 });
 
 it('displays the real refund approval payment-details and completion history on the audit page', function () {
+    $this->sale->update(['status' => 'ticket-issued']);
     foreach (['sales.view', 'sales.audit.view'] as $permission) {
         $this->actor->givePermissionTo(Permission::findOrCreate($permission, 'web'));
     }
@@ -43,7 +44,7 @@ it('displays the real refund approval payment-details and completion history on 
         'customer_charge_percent' => 0, 'partner_share_percent' => 0,
     ]);
     $refund = Refund::query()->sole();
-    $service->approve($refund);
+    $service->approve($refund, now()->toDateString());
     $service->addPaymentDetails($refund->fresh(), 'Private payment reference');
     $service->refundCustomer($refund->fresh(), ['payment_method' => 'Cash']);
 
@@ -139,7 +140,7 @@ it('retains the complete refund lifecycle and sale context after deletion', func
         'sales_id' => $this->sale->id, 'refunded_number_of_tickets' => 1,
         'refunded_amount' => 100, 'gross_refund_amount' => 100, 'customer_refund_amount' => 100,
     ]);
-    $service->approve($refund);
+    $service->approve($refund, now()->toDateString());
     $service->addPaymentDetails($refund, 'Cash desk');
     $service->cancel($refund);
     $service->delete($refund);
@@ -154,6 +155,7 @@ it('retains the complete refund lifecycle and sale context after deletion', func
 });
 
 it('captures refund tickets and customer payouts', function () {
+    $this->sale->update(['status' => 'ticket-issued']);
     $this->sale->payments()->create(['payment_method' => 'Cash', 'received_amount' => 500]);
     $service = app(RefundService::class);
     $service->partialRefund($this->sale, [

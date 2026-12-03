@@ -58,7 +58,7 @@ let shippedSelectionLoading = false;
 function isEligibleForBulkShipping(sale) {
     return sale.status === config.shipmentIdEnteredStatus
         && sale.printed_tickets?.length > 0
-        && Boolean(sale.shipment?.shipment_id);
+        && Boolean(sale.shipment && (sale.delivery_by_sundarban || sale.shipment.shipment_id));
 }
 
 function updateBulkShippedSelection() {
@@ -433,9 +433,10 @@ const columns = [
     ...([config.shipmentIdEnteredStatus, config.shippedStatus].includes(config.status) ? [
         {
             data: "shipment.shipment_id",
-            render: (data, type) => type === 'display'
-                ? `<span class="text-lg font-bold">${escapeHtml(data ?? "Not available")}</span>`
-                : (data ?? "Not available"),
+            render: (data, type, row) => {
+                const label = row.delivery_by_sundarban ? 'Delivery by Sundarban' : (data ?? 'Not available');
+                return type === 'display' ? `<span class="text-lg font-bold">${escapeHtml(label)}</span>` : label;
+            },
         },
     ] : []),
     ...(config.status === config.pendingStatus ? [
@@ -580,13 +581,17 @@ function renderCustomerName(value, type, sale) {
 
     const name = copyCell(value);
 
-    if (!sale.collect_from_office && !sale.collect_from_coxsbazar) {
+    if (!sale.collect_from_office && !sale.collect_from_coxsbazar && !sale.delivery_by_sundarban) {
         return name;
     }
 
+    const badgeColors = sale.delivery_by_sundarban && !sale.collect_from_office && !sale.collect_from_coxsbazar
+        ? 'bg-red-600 text-white'
+        : 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200';
+
     return `<div class="flex flex-col items-center gap-1">
         ${name}
-        <span class="inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900 dark:text-amber-200">${sale.collect_from_coxsbazar ? 'Collect from Cox’s Bazar office' : 'Collect from Office'}</span>
+        <span class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${badgeColors}">${sale.collect_from_coxsbazar ? 'Collect from Cox’s Bazar office' : sale.collect_from_office ? 'Collect from Office' : 'Delivery by Sundarban Courier'}</span>
     </div>`;
 }
 

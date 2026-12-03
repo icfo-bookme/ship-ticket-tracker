@@ -189,6 +189,12 @@
                                 </div>
 
                                 <div class="md:col-span-3" id="addressFieldWrapper">
+                                    <div id="sundarbanDeliveryWrapper" class="mb-2 flex items-center gap-2">
+                                        <input type="hidden" name="delivery_by_sundarban" value="{{ $sale->delivery_by_sundarban && ($sale->shipment || in_array($sale->status, ['shipment_id_entered', 'shipped'], true)) ? 1 : 0 }}" id="sundarbanDeliveryDefault">
+                                        <input type="checkbox" id="delivery_by_sundarban" name="delivery_by_sundarban" value="1" @checked(old('delivery_by_sundarban', $sale->delivery_by_sundarban))
+                                            @disabled($sale->shipment || in_array($sale->status, ['shipment_id_entered', 'shipped'], true)) class="rounded border-gray-300 text-blue-600">
+                                        <label for="delivery_by_sundarban" class="text-sm font-medium">Delivery by Sundarban Courier</label>
+                                    </div>
                                     <div class="flex items-center justify-between mb-1">
                                         <label for="address"
                                             class="block text-sm font-semibold text-gray-700">Address</label>
@@ -565,7 +571,7 @@
                                     <div class="flex items-center">
                                         <span class="text-gray-500 mr-2">৳</span>
                                         <input type="number" step="0.01" id="extra_received_amount" readonly
-                                            value="0.00"
+                                            value="{{ number_format((float) ($sale->extra_received_amount ?? 0), 2, '.', '') }}"
                                             class="w-full border-amber-200 bg-amber-50 rounded-lg shadow-sm py-1.5 px-2.5 text-sm font-bold text-amber-700">
                                     </div>
                                 </div>
@@ -584,7 +590,7 @@
 
                                 <div class="bg-white rounded-lg p-3 shadow-sm border border-gray-200">
                                     <label class="block text-sm font-semibold text-gray-700">Extra Available</label>
-                                    <div class="mt-2 text-lg font-bold text-gray-700">৳ {{ number_format((float) ($sale->extra_remaining_amount ?? 0), 2) }}</div>
+                                    <div class="mt-2 text-lg font-bold text-gray-700">৳ <span id="extra_available_amount">{{ number_format((float) ($sale->extra_remaining_amount ?? 0), 2) }}</span></div>
                                 </div>
                             </div>
 
@@ -1035,9 +1041,13 @@
                                     </h3>
                                 </div>
                                 <div>
+                                    @if ($sale->delivery_by_sundarban)
+                                        <p class="font-semibold text-gray-800">{{ $sale->shipment ? 'Delivery by Sundarban' : 'Sundarban delivery — parcel not created yet.' }}</p>
+                                    @else
                                     <input type="text" name="shipment_id"
                                         value="{{ $sale->shipment->shipment_id ?? '' }}"
                                         class="copyable-field w-full border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition duration-200 ease-in-out py-1.5 px-2.5">
+                                    @endif
                                 </div>
                             </div>
                         @endif
@@ -1122,6 +1132,8 @@
 
 
     <div id="editSaleConfig"
+        data-extra-refunded-amount="{{ (float) ($sale->extra_refunded_amount ?? 0) }}"
+        data-extra-refund-pending-amount="{{ (float) ($sale->extra_refund_pending_amount ?? 0) }}"
         data-passenger-count="{{ count($sale->coPassengers) }}"
         data-payment-count="{{ count($sale->payments) }}"
         data-pdf-prefix="{{ $pdfFilenamePrefix }}"

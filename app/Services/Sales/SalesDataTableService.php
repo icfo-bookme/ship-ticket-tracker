@@ -10,7 +10,7 @@ use Illuminate\Http\Request;
 
 class SalesDataTableService
 {
-    public function __construct(private readonly SaleVisibilityService $visibility) {}
+    public function __construct(private readonly SaleVisibilityService $visibility, private readonly SaleBalanceService $balances) {}
 
     /**
      * @return array{sale_ids: array<int, int>, exceeds_limit: bool}
@@ -20,7 +20,8 @@ class SalesDataTableService
         $query = ShipTicketSale::query()
             ->where('status', SaleStatus::ShipmentIdEntered->value)
             ->whereHas('printedTickets')
-            ->whereHas('shipment', fn (Builder $shipment): Builder => $shipment->whereNotNull('shipment_id'));
+            ->whereHas('shipment', fn (Builder $shipment): Builder => $shipment->whereNotNull('shipment_id')
+                ->orWhere('ship_ticket_sales.delivery_by_sundarban', true));
 
         $this->visibility->excludeSalesWithActiveRefunds($query);
         $this->applyFilters($query, $request);
@@ -45,6 +46,8 @@ class SalesDataTableService
             'categories',
             'payments',
             'refunds',
+            'refunds.customerPayments',
+            'refunds.adjustments',
             'seller:id,name',
             'printedTickets',
             'groupedTickets.sale:id,status',
@@ -85,6 +88,7 @@ class SalesDataTableService
                     'id' => $refund->id,
                     'status' => $refund->status,
                     'refund_type' => $refund->refund_type,
+                    'portal_refund_date' => $refund->portal_refund_date?->toDateString(),
                     'requested_at' => $refund->requested_at?->format('Y-m-d H:i:s'),
                     'customer_refunded_at' => $refund->customer_refunded_at?->format('Y-m-d H:i:s'),
                     'refunded_number_of_tickets' => $refund->refunded_number_of_tickets,
@@ -127,7 +131,9 @@ class SalesDataTableService
             'draw' => $request->input('draw'),
             'recordsTotal' => $recordsTotalQuery->count(),
             'recordsFiltered' => $filteredRecords,
-            'data' => $sales,
+            'data' => $sales->map(fn (ShipTicketSale $sale): array => array_replace($sale->toArray(), [
+                'due_amount' => number_format($this->balances->dueAmount($sale), 2, '.', ''),
+            ])),
         ]);
     }
 
@@ -234,7 +240,7 @@ class SalesDataTableService
                     WHERE categories.ticket_id = ship_ticket_sales.id
                 ) LIKE ?', ["%{$searchValue}%"])
                 ->orWhereHas('payments', fn ($payments) => $payments->where('received_amount', 'like', "%{$searchValue}%"))
-                ->orWhereRaw('('.ShipTicketSale::dueAmountSql().') LIKE ?', ["%{$searchValue}%"])
+                ->orWhereRaw('('.SaleBalanceService::dueAmountSql().') LIKE ?', ["%{$searchValue}%"])
                 ->orWhere('sold_by', 'like', "%{$searchValue}%")
                 ->orWhereHas('categories.package', fn ($packages) => $packages->where('name', 'like', "%{$searchValue}%"))
                 ->orWhere('status', 'like', "%{$searchValue}%")

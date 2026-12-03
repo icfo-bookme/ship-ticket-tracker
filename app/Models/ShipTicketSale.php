@@ -49,6 +49,7 @@ class ShipTicketSale extends Model
         'address',
         'collect_from_office',
         'collect_from_coxsbazar',
+        'delivery_by_sundarban',
         'remark1',
         'remark2',
     ];
@@ -63,6 +64,7 @@ class ShipTicketSale extends Model
         'discount_amount' => 'decimal:2',
         'collect_from_office' => 'boolean',
         'collect_from_coxsbazar' => 'boolean',
+        'delivery_by_sundarban' => 'boolean',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
     ];

@@ -161,7 +161,8 @@ class SaleStatusWorkflowService
 
             $ineligibleSales = $sales->filter(fn (ShipTicketSale $sale): bool => $sale->status !== SaleStatus::ShipmentIdEntered->value
                 || $sale->printedTickets->isEmpty()
-                || blank($sale->shipment?->shipment_id)
+                || ! $sale->shipment
+                || (! $sale->delivery_by_sundarban && blank($sale->shipment->shipment_id))
             );
 
             if ($ineligibleSales->isNotEmpty()) {
@@ -248,9 +249,12 @@ class SaleStatusWorkflowService
 
         $tickets = $this->groupedTickets($groupId);
         $saleIds = $tickets->pluck('sales_id')->push($groupId)->unique();
+        if ($tickets->isEmpty()) {
+            return ['success' => false, 'message' => 'A printed ticket is required before creating a parcel.', 'status' => 422];
+        }
         $groupSales = ShipTicketSale::query()
             ->whereIn('id', $saleIds)
-            ->get(['id', 'status', 'collect_from_office', 'collect_from_coxsbazar', 'whatsapp', 'whatsapp_username', 'address']);
+            ->get(['id', 'status', 'collect_from_office', 'collect_from_coxsbazar', 'delivery_by_sundarban', 'whatsapp', 'whatsapp_username', 'address']);
         $groupReadinessError = $this->groupReadinessError(
             $groupId,
             [SaleStatus::TicketPrinted->value, SaleStatus::ShipmentIdEntered->value],
@@ -281,9 +285,11 @@ class SaleStatusWorkflowService
             ->whereNotNull('shipment_id')
             ->value('shipment_id');
 
-        $consignmentId ??= $this->createConsignment($sale);
+        if (! $sale->delivery_by_sundarban) {
+            $consignmentId ??= $this->createConsignment($sale);
+        }
 
-        if (! $consignmentId) {
+        if (! $consignmentId && ! $sale->delivery_by_sundarban) {
             return [
                 'success' => false,
                 'message' => 'Failed to create shipment',
@@ -449,11 +455,18 @@ class SaleStatusWorkflowService
             ->pluck('sales_id')
             ->push($groupId)
             ->unique();
-        $sales = ShipTicketSale::query()
+        $sales = ShipTicketSale::query()->with('shipment')
             ->whereIn('id', $saleIds)
-            ->get(['id', 'status', 'collect_from_office', 'collect_from_coxsbazar']);
+            ->get(['id', 'status', 'collect_from_office', 'collect_from_coxsbazar', 'delivery_by_sundarban']);
+
+        if ($sales->pluck('delivery_by_sundarban')->unique()->count() !== 1) {
+            return 'Sales using different couriers cannot be shipped together.';
+        }
 
         foreach ($sales as $sale) {
+            if ($nextAction === 'shipped' && (! $sale->shipment || (! $sale->delivery_by_sundarban && blank($sale->shipment->shipment_id)))) {
+                return "Sale ID {$sale->id} must have a parcel created before shipping.";
+            }
             if ($sale->isOfficeCollection()) {
                 return "Sale ID {$sale->id} is marked as Collect from Office. Please separate it before creating the parcel.";
             }
@@ -473,6 +486,13 @@ class SaleStatusWorkflowService
 
     private function attachGroupToExistingShipment(array $saleIds): void
     {
+        if (ShipTicketSale::query()->whereIn('id', $saleIds)->where('delivery_by_sundarban', true)->exists()) {
+            foreach ($saleIds as $saleId) {
+                Shipment::firstOrCreate(['ticket_id' => $saleId], ['shipment_id' => null]);
+            }
+
+            return;
+        }
         $shipmentId = Shipment::query()
             ->whereIn('ticket_id', $saleIds)
             ->value('shipment_id');

@@ -38,7 +38,7 @@ function repeatRefundPayload(Category $category, int $quantity): array
 function completeRepeatRefund(Refund $refund): void
 {
     $service = app(RefundService::class);
-    $service->approve($refund);
+    $service->approve($refund, now()->toDateString());
     $service->addPaymentDetails($refund->refresh(), 'Cash refund');
     $service->refundCustomer($refund->refresh(), ['payment_method' => 'Cash']);
 }

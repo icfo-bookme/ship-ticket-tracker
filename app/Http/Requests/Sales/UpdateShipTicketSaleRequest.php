@@ -27,6 +27,7 @@ class UpdateShipTicketSaleRequest extends FormRequest
             'date_of_birth' => 'nullable|date|before_or_equal:'.now()->subYears(18)->toDateString(),
             'collect_from_office' => 'required|boolean',
             'collect_from_coxsbazar' => ['sometimes', 'boolean', Rule::when($this->boolean('collect_from_office'), 'declined')],
+            'delivery_by_sundarban' => ['sometimes', 'boolean', Rule::when($this->boolean('collect_from_office') || $this->boolean('collect_from_coxsbazar'), 'declined')],
             'address' => [Rule::requiredIf(! $this->boolean('collect_from_office') && ! $this->boolean('collect_from_coxsbazar')), 'nullable', 'string'],
             'ship_id' => 'required|exists:ships,id',
             'company_id' => 'required|exists:company,id',
@@ -75,6 +76,8 @@ class UpdateShipTicketSaleRequest extends FormRequest
     {
         return [
             'collect_from_coxsbazar.declined' => 'Select only one collection office.',
+            'delivery_by_sundarban.declined' => 'Sundarban delivery cannot be combined with office collection.',
+            'delivery_by_sundarban.boolean' => 'Choose a valid Sundarban delivery option.',
             'collect_from_coxsbazar.boolean' => 'Choose a valid Cox’s Bazar office collection option.',
             'address.required' => 'Enter a delivery address or select a collection office.',
             'refund_adjustment_amount.required_with' => 'Enter the refund adjustment amount.',

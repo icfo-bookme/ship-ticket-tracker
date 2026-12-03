@@ -23,12 +23,15 @@ class SaleDetailService
     public function editContext(ShipTicketSale $sale): array
     {
         $this->appendExtraPaymentSummary($sale);
+        $netExtra = round(max((float) $sale->received_amount - (float) $sale->extra_refunded_amount - (float) $sale->total_payable, 0), 2);
+        $sale->setAttribute('extra_received_amount', $netExtra);
+        $sale->setAttribute('extra_remaining_amount', round(max($netExtra - (float) $sale->extra_refund_pending_amount, 0), 2));
 
         return [
             'pdfFilenamePrefix' => $this->pdfFilenamePrefix($sale),
             'nextPdfNumber' => $sale->printedTickets()->count() + 1,
             'dueBeforeAdjustment' => round(max(
-                (float) $sale->total_payable - (float) $sale->received_amount - (float) $sale->payments
+                (float) $sale->total_payable - (float) $sale->received_amount + (float) $sale->extra_refunded_amount - (float) $sale->payments
                     ->where('is_bftn', true)
                     ->where('settlement_status', 'pending')
                     ->sum('received_amount'),
@@ -148,7 +151,7 @@ class SaleDetailService
             ->whereHas('sale', function ($query) use ($contactField, $normalizedContact): void {
                 $query->whereRaw('LOWER(TRIM('.$contactField.')) = ?', [$normalizedContact]);
             })
-            ->with('sale:id,status,collect_from_office,collect_from_coxsbazar,whatsapp,whatsapp_username')
+            ->with('sale:id,status,collect_from_office,collect_from_coxsbazar,delivery_by_sundarban,whatsapp,whatsapp_username')
             ->get()
             ->sortByDesc(fn (PrintedTicket $ticket): int => (int) Str::afterLast($ticket->filename, '-'));
 
@@ -180,7 +183,7 @@ class SaleDetailService
             ->unique();
         $relatedSales = ShipTicketSale::query()
             ->whereIn('id', $groupSaleIds)
-            ->get(['id', 'status', 'collect_from_office', 'collect_from_coxsbazar', 'whatsapp', 'whatsapp_username', 'address']);
+            ->get(['id', 'status', 'collect_from_office', 'collect_from_coxsbazar', 'delivery_by_sundarban', 'whatsapp', 'whatsapp_username', 'address']);
         $eligibleTicket = $groupCandidates->first(function (PrintedTicket $ticket) use ($sale): bool {
             $groupById = (int) ($ticket->group_by_id ?? $ticket->sales_id);
 

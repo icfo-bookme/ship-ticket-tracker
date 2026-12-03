@@ -371,6 +371,8 @@ class TicketSalesSystem {
             const officeCollection = checkboxes.some(checkbox => checkbox.checked);
             addressWrapper.classList.toggle('hidden', officeCollection);
             address.required = !officeCollection;
+            const courier = document.getElementById('delivery_by_sundarban');
+            if (courier) { courier.disabled = officeCollection; if (officeCollection) courier.checked = false; }
             if (officeCollection) this.clearFieldError(address);
         };
 
@@ -506,7 +508,7 @@ class TicketSalesSystem {
                 return;
             }
 
-            if (['collect_from_office', 'collect_from_coxsbazar'].includes(name)) {
+            if (['collect_from_office', 'collect_from_coxsbazar', 'delivery_by_sundarban'].includes(name)) {
                 const checkbox = document.getElementById(name);
                 if (checkbox) checkbox.checked = value === '1';
                 return;
@@ -1655,7 +1657,8 @@ class TicketSalesSystem {
         }
         const office = this.getElement('#collect_from_coxsbazar')?.checked
             ? 'Collect from Cox’s Bazar office'
-            : this.getElement('#collect_from_office')?.checked ? 'Collect from office' : 'Courier delivery';
+            : this.getElement('#collect_from_office')?.checked ? 'Collect from office'
+                : this.getElement('#delivery_by_sundarban')?.checked ? 'Delivery by Sundarban' : 'Delivery by Steadfast';
         content += `<div><dt class="text-sm text-gray-500 dark:text-gray-400">Collection method</dt><dd class="text-sm dark:text-white">${office}</dd></div>`;
         return content;
     }

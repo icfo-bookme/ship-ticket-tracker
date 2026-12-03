@@ -7,6 +7,7 @@ it('renders remaining ticket quantities and opens new requests from completed re
         import assert from 'node:assert/strict';
         import fs from 'node:fs';
         import vm from 'node:vm';
+        import { renderPortalRefundDate } from './resources/js/utils/refund-date.js';
         import { renderRemainingRefundButton, renderRefundCategoryRows, refundDiscountForSelection } from './resources/js/components/refund-remaining.js';
         const categories = [
             { id: 1, package: { name: '<Deck>' }, type: 'departure', quantity: 2, already_requested_quantity: 2, remaining_quantity: 0, unit_price: 100 },
@@ -39,6 +40,7 @@ it('renders remaining ticket quantities and opens new requests from completed re
             document, window: { location: { search: '' } }, URLSearchParams,
             initializeDataTable: options => { columns = options.columns; },
             renderRemainingRefundButton, renderRefundCustomer() {},
+            renderPortalRefundDate, initializeRefundApprovalModal() {},
             refreshDataTable() {}, escapeHtml: value => String(value ?? ''),
             CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } },
         });

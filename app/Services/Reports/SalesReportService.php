@@ -536,6 +536,10 @@ class SalesReportService
         return [
             'id' => $sale->id,
             'customer_name' => $sale->customer_name,
+            'delivery_by_sundarban' => (bool) $sale->delivery_by_sundarban,
+            'delivery_method' => $sale->isOfficeCollection()
+                ? ($sale->collect_from_coxsbazar ? 'Collect from Cox’s Bazar office' : 'Collect from Office')
+                : ($sale->delivery_by_sundarban ? 'Delivery by Sundarban' : 'Delivery by Steadfast'),
             'customer_mobile' => $sale->customer_mobile,
             'ship_name' => $sale->ships->name ?? 'N/A',
             'company_name' => $sale->companies->name ?? 'N/A',

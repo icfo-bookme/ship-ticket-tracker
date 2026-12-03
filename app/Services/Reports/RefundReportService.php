@@ -15,14 +15,14 @@ class RefundReportService
     public function __construct(private readonly SaleFinancialService $saleFinancials) {}
 
     /** @return array<string, mixed> */
-    public function dataTable(Request $request): array
+    public function dataTable(Request $request, bool $allRefunds = false): array
     {
-        $query = $this->filteredQuery($request);
+        $query = $this->filteredQuery($request, $allRefunds);
         $recordsTotal = (clone $query)->count();
 
         $this->applySearch($query, (string) $request->input('search.value', ''));
         $recordsFiltered = (clone $query)->count();
-        $totals = $this->totals(clone $query);
+        $totals = $allRefunds ? [] : $this->totals(clone $query);
 
         $refunds = $query->with([
             'sale.ships',
@@ -45,21 +45,38 @@ class RefundReportService
             'draw' => $request->input('draw', 1),
             'recordsTotal' => $recordsTotal,
             'recordsFiltered' => $recordsFiltered,
-            'data' => $refunds->map(fn (Refund $refund): array => $this->formatRefund($refund)),
+            'data' => $refunds->map(function (Refund $refund) use ($allRefunds): array {
+                $row = $this->formatRefund($refund);
+                if ($allRefunds) {
+                    $row['status'] = $refund->status;
+                    $row['return_date'] = $refund->sale?->return_date;
+                    $row['refunded_at'] = $refund->customer_refunded_at?->toDateTimeString();
+                    if ($refund->status === RefundStatus::Cancelled->value) {
+                        $row['settlement_label'] = 'Cancelled';
+                        $row['remaining_refund_amount'] = '0.00';
+                    }
+                }
+
+                return $row;
+            }),
             'totals' => $totals,
         ];
     }
 
-    private function filteredQuery(Request $request): Builder
+    private function filteredQuery(Request $request, bool $allRefunds = false): Builder
     {
         return Refund::query()
             ->when($request->boolean('company_error_only'), fn (Builder $query): Builder => $query->whereHas('companyErrorRefund'))
-            ->whereNotNull('requested_at')
-            ->where('status', '!=', RefundStatus::Cancelled->value)
-            ->where(function (Builder $query): void {
-                $query->where('status', RefundStatus::Completed->value)
-                    ->orWhereNotNull('customer_refunded_at')->orWhereNotNull('adjustment_started_at');
+            ->when(! $allRefunds, function (Builder $query): void {
+                $query->whereNotNull('requested_at')->where('status', '!=', RefundStatus::Cancelled->value)
+                    ->where(function (Builder $settled): void {
+                        $settled->where('status', RefundStatus::Completed->value)
+                            ->orWhereNotNull('customer_refunded_at')->orWhereNotNull('adjustment_started_at');
+                    });
             })
+            ->when($allRefunds && $request->filled('status'), fn (Builder $query) => $query->where('status', $request->input('status')))
+            ->when($allRefunds && $request->filled('portal_from'), fn (Builder $query) => $query->whereDate('portal_refund_date', '>=', $request->input('portal_from')))
+            ->when($allRefunds && $request->filled('portal_to'), fn (Builder $query) => $query->whereDate('portal_refund_date', '<=', $request->input('portal_to')))
             ->when($request->filled('refund_type') && $request->input('refund_type') !== 'all', fn (Builder $query) => $query
                 ->where('refund_type', $request->input('refund_type')))
             ->when($request->filled('ship_id'), fn (Builder $query) => $query->whereHas('sale', fn (Builder $sale) => $sale
@@ -200,6 +217,7 @@ class RefundReportService
             'company_name' => $sale?->companies?->name ?? 'N/A',
             'journey_date' => $sale?->journey_date,
             'requested_at' => $refund->requested_at?->toDateTimeString(),
+            'portal_refund_date' => $refund->portal_refund_date?->toDateString(),
             'refunded_at' => ($refund->customer_refunded_at ?? $refund->updated_at)?->toDateTimeString(),
             'refund_type' => $refund->refund_type,
             'status' => $refund->customer_refunded_at !== null ? RefundStatus::Completed->value : $refund->status,

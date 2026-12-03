@@ -2,6 +2,8 @@ import { initializeDataTable } from '../services/data-table.js';
 import { apiRequest, refreshDataTable } from '../services/api.js';
 import { renderRefundCustomer } from '../utils/refund-customer.js';
 import { renderRemainingRefundButton } from '../components/refund-remaining.js';
+import { initializeRefundApprovalModal } from '../components/refund-approval-modal.js';
+import { renderPortalRefundDate } from '../utils/refund-date.js';
 
 const refundRequestPage = document.getElementById('refundRequestPage');
 const refundStatus = refundRequestPage?.dataset.status || '';
@@ -25,6 +27,7 @@ const completedColumns = [
     { data: 'sale.customer_name', render: (data, type, row) => renderRefundCustomer(data, type, row.sale) },
     { data: null, render: (data, type, row) => escapeHtml(row.sale?.ships?.name || 'N/A') },
     { data: 'sale.journey_date', render: formatRequestedDate },
+    { data: 'portal_refund_date', defaultContent: '', render: renderPortalRefundDate },
     { data: 'sale.ticket_count' },
     { data: 'total_refund_tickets' },
     { data: 'gross_refund_amount' },
@@ -57,6 +60,7 @@ const columns = isCompleted ? completedColumns : [
     { data: 'sale.id', render: (data) => data || 'N/A' },
     { data: 'sale.customer_name', render: (data, type, row) => renderRefundCustomer(data, type, row.sale) },
     { data: 'sale.journey_date', render: formatRequestedDate },
+    { data: 'portal_refund_date', defaultContent: '', render: renderPortalRefundDate },
     { data: 'refund_type' },
     { data: 'total_purchase_tickets' },
     { data: 'total_refund_tickets' },
@@ -130,34 +134,6 @@ initializeDataTable({ table, columns, filters });
 
 function formatRequestedDate(value) {
     return value ? new Date(value).toLocaleDateString() : 'N/A';
-}
-
-async function approveRefund(button) {
-    const confirmation = await Swal.fire({
-        title: 'Approve refund request?',
-        text: 'This request will move to the partner-approved stage.',
-        icon: 'question',
-        showCancelButton: true,
-        confirmButtonText: 'Yes, approve',
-        cancelButtonText: 'Cancel',
-    });
-
-    if (!confirmation.isConfirmed) return;
-
-    const response = await fetch(routeTemplate('approveUrl').replace('__ID__', button.dataset.id), {
-        method: 'POST',
-        headers: {
-            'Accept': 'application/json',
-            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-        },
-    });
-    const result = await response.json();
-    await Swal.fire({
-        title: result.success ? 'Approved' : 'Error',
-        text: result.message || 'Refund approval failed.',
-        icon: result.success ? 'success' : 'error',
-    });
-    if (result.success) refreshDataTable('requestedRefundsTable');
 }
 
 async function cancelRefund(button) {
@@ -268,6 +244,7 @@ async function refundCustomer(button) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+    initializeRefundApprovalModal({ onApproved: () => refreshDataTable('requestedRefundsTable') });
     document.getElementById('refundPaymentDetailsForm')?.addEventListener('submit', savePaymentDetails);
     ['requestedShip', 'requestedCompany', 'requestedJourneyDate'].forEach((id) => {
         document.getElementById(id)?.addEventListener('change', () => refreshDataTable('requestedRefundsTable'));
@@ -283,9 +260,6 @@ document.addEventListener('DOMContentLoaded', () => {
             document.dispatchEvent(new CustomEvent('refund:open', { detail: { button, editing: true } }));
             return;
         }
-
-        const approveRefundButton = event.target.closest('.approveRefundBtn');
-        if (approveRefundButton) approveRefund(approveRefundButton);
 
         const cancelRefundButton = event.target.closest('.cancelRefundBtn');
         if (cancelRefundButton) cancelRefund(cancelRefundButton);

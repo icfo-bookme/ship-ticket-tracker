@@ -20,7 +20,7 @@ it('only saves PDF and grouping data from the ticket issue page', function () {
     $user = User::factory()->create();
     $user->givePermissionTo([
         Permission::findOrCreate('sales.view', 'web'),
-        Permission::findOrCreate('sales.verify', 'web'),
+        Permission::findOrCreate('sales.issue', 'web'),
     ]);
     $ship = Ship::create(['name' => 'Test Ship', 'status' => 1]);
     $company = Company::create(['name' => 'Test Company', 'status' => 1]);
@@ -42,14 +42,16 @@ it('only saves PDF and grouping data from the ticket issue page', function () {
         'ticket_count' => 1,
         'status' => 'payment-verified',
     ]);
+    $package = ShipPackage::create(['ship_id' => $ship->id, 'name' => 'Original Package', 'price' => 500]);
+    $sale->categories()->create(['package_id' => $package->id, 'type' => 'departure', 'quantity' => 1, 'unit_price' => 500]);
     $nextSale = $sale->replicate();
     $nextSale->customer_name = 'Next Customer';
     $nextSale->save();
     $this->actingAs($user)
         ->get(route('ship-ticket-issue.show', $sale))
         ->assertOk()
-        ->assertSee('id="copy-customer-details"', false)
-        ->assertSee('Copy Customer Details')
+        ->assertSee('data-field="customer_name"', false)
+        ->assertSee('Copy Customer Name')
         ->assertDontSee('Collect from office')
         ->assertDontSee('Copy Address')
         ->assertDontSee('Add Another Payment Record')
@@ -163,7 +165,7 @@ it('keeps grouped sales ticket issued until the ticket printed action', function
     $user = User::factory()->create();
     $user->givePermissionTo([
         Permission::findOrCreate('sales.view', 'web'),
-        Permission::findOrCreate('sales.verify', 'web'),
+        Permission::findOrCreate('sales.issue', 'web'),
     ]);
     $ship = Ship::create(['name' => 'Test Ship', 'status' => 1]);
     $company = Company::create(['name' => 'Test Company', 'status' => 1]);
@@ -210,6 +212,8 @@ it('keeps grouped sales ticket issued until the ticket printed action', function
         ->and($referenceSale->fresh()->status)->toBe('ticket-printed')
         ->and($sale->printedTickets()->first()->group_by_id)->toBe($referenceSale->id);
 
+    $referenceSale->payments()->create(['payment_method' => 'Cash', 'received_amount' => 500]);
+    $sale->payments()->create(['payment_method' => 'Cash', 'received_amount' => 500]);
     $workflow = new SaleStatusWorkflowService(Mockery::mock(SteadfastService::class), app(SaleGroupingService::class));
     $workflow->verify($referenceSale->id, 'ticket-printed');
 
@@ -220,7 +224,7 @@ it('allows a new sale to join a group whose parcel is already created', function
     $user = User::factory()->create();
     $user->givePermissionTo([
         Permission::findOrCreate('sales.view', 'web'),
-        Permission::findOrCreate('sales.verify', 'web'),
+        Permission::findOrCreate('sales.issue', 'web'),
     ]);
     $ship = Ship::create(['name' => 'Test Ship', 'status' => 1]);
     $company = Company::create(['name' => 'Test Company', 'status' => 1]);
@@ -265,7 +269,7 @@ it('finds group candidates by the sale WhatsApp number instead of the PDF filena
     $user = User::factory()->create();
     $user->givePermissionTo([
         Permission::findOrCreate('sales.view', 'web'),
-        Permission::findOrCreate('sales.verify', 'web'),
+        Permission::findOrCreate('sales.issue', 'web'),
     ]);
     $ship = Ship::create(['name' => 'Test Ship', 'status' => 1]);
     $company = Company::create(['name' => 'Test Company', 'status' => 1]);
@@ -315,7 +319,7 @@ it('finds username-based groups and uses the username as the PDF prefix when no 
     $user = User::factory()->create();
     $user->givePermissionTo([
         Permission::findOrCreate('sales.view', 'web'),
-        Permission::findOrCreate('sales.verify', 'web'),
+        Permission::findOrCreate('sales.issue', 'web'),
     ]);
     $ship = Ship::create(['name' => 'Test Ship', 'status' => 1]);
     $company = Company::create(['name' => 'Test Company', 'status' => 1]);
@@ -361,7 +365,7 @@ it('rejects grouping with collected or shipped sales', function () {
     $user = User::factory()->create();
     $user->givePermissionTo([
         Permission::findOrCreate('sales.view', 'web'),
-        Permission::findOrCreate('sales.verify', 'web'),
+        Permission::findOrCreate('sales.issue', 'web'),
     ]);
     $ship = Ship::create(['name' => 'Test Ship', 'status' => 1]);
     $company = Company::create(['name' => 'Test Company', 'status' => 1]);
@@ -419,7 +423,7 @@ it('shows a mixed delivery mode message and rejects grouping when the current sa
     $user = User::factory()->create();
     $user->givePermissionTo([
         Permission::findOrCreate('sales.view', 'web'),
-        Permission::findOrCreate('sales.verify', 'web'),
+        Permission::findOrCreate('sales.issue', 'web'),
     ]);
     $ship = Ship::create(['name' => 'Test Ship', 'status' => 1]);
     $company = Company::create(['name' => 'Test Company', 'status' => 1]);
@@ -477,7 +481,7 @@ it('allows grouping when both same-whatsapp sales are office collection', functi
     $user = User::factory()->create();
     $user->givePermissionTo([
         Permission::findOrCreate('sales.view', 'web'),
-        Permission::findOrCreate('sales.verify', 'web'),
+        Permission::findOrCreate('sales.issue', 'web'),
     ]);
     $ship = Ship::create(['name' => 'Test Ship', 'status' => 1]);
     $company = Company::create(['name' => 'Test Company', 'status' => 1]);
@@ -565,7 +569,7 @@ it('allows courier sales with the same whatsapp to group when their addresses di
     $user = User::factory()->create();
     $user->givePermissionTo([
         Permission::findOrCreate('sales.view', 'web'),
-        Permission::findOrCreate('sales.verify', 'web'),
+        Permission::findOrCreate('sales.issue', 'web'),
     ]);
     $ship = Ship::create(['name' => 'Test Ship', 'status' => 1]);
     $company = Company::create(['name' => 'Test Company', 'status' => 1]);

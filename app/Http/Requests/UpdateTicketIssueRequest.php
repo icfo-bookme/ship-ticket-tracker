@@ -35,6 +35,10 @@ class UpdateTicketIssueRequest extends FormRequest
             'additional_pdf.*' => 'nullable|string|max:255',
             'existing_pdf_action' => 'nullable|in:yes,no',
             'group_tickets' => 'nullable|in:yes,no',
+            'departure_quantity' => ['sometimes', 'array'],
+            'return_quantity' => ['sometimes', 'array'],
+            'departure_quantity.*' => ['required', 'integer', 'min:0'],
+            'return_quantity.*' => ['required', 'integer', 'min:0'],
             'group_by_id' => [
                 'required_if:group_tickets,yes',
                 'nullable',

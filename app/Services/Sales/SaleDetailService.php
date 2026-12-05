@@ -63,8 +63,10 @@ class SaleDetailService
             ->get();
 
         $context = $this->printedTicketContext($sale);
-        $totalDepartureTickets = (int) $sale->categories->where('type', 'departure')->sum('quantity');
-        $totalReturnTickets = (int) $sale->categories->where('type', 'return')->sum('quantity');
+        $issueQuantities = app(TicketIssueQuantityService::class)->quantities($sale);
+        $issueQuantitiesReliable = app(TicketIssueQuantityService::class)->reliable($sale);
+        $totalDepartureTickets = $issueQuantitiesReliable ? (int) $issueQuantities->where('type', 'departure')->sum('issuable') : 0;
+        $totalReturnTickets = $issueQuantitiesReliable ? (int) $issueQuantities->where('type', 'return')->sum('issuable') : 0;
 
         if ($sale->status === SaleStatus::PaymentVerified->value) {
             $sale->total_departure_tickets = $totalDepartureTickets;
@@ -74,18 +76,10 @@ class SaleDetailService
             $totalReturnTickets = 0;
         }
 
-        $refundSummary = $sale->categories->map(function ($category) use ($sale): array {
-            $completedQuantity = $sale->refunds
-                ->where('status', 'completed')
-                ->flatMap->tickets
-                ->where('category_id', $category->id)
-                ->sum('refunded_quantity');
-            $pendingQuantity = $sale->refunds
-                ->whereNotIn('status', ['completed', 'cancelled'])
-                ->flatMap->tickets
-                ->where('category_id', $category->id)
-                ->sum('refunded_quantity');
-            $remainingQuantity = max((int) $category->quantity - (int) $completedQuantity, 0);
+        $refundSummary = $sale->categories->map(function ($category) use ($issueQuantities): array {
+            $quantity = $issueQuantities[$category->id];
+            $completedQuantity = $quantity['refunded'];
+            $pendingQuantity = $quantity['pending'];
 
             return [
                 'name' => $category->package?->name ?? 'Ticket category',
@@ -93,7 +87,7 @@ class SaleDetailService
                 'purchased' => (int) $category->quantity,
                 'refunded' => (int) $completedQuantity,
                 'pending' => (int) $pendingQuantity,
-                'remaining' => $remainingQuantity,
+                'remaining' => $quantity['remaining'],
                 'status' => $completedQuantity >= $category->quantity && $category->quantity > 0
                     ? 'Fully Refunded'
                     : ($completedQuantity > 0 ? 'Partially Refunded' : ($pendingQuantity > 0 ? 'Pending Refund' : 'No Refund')),
@@ -107,6 +101,8 @@ class SaleDetailService
             'totalReturnTickets' => $totalReturnTickets,
             'ticketIssueViews' => $ticketIssueViews,
             'refundSummary' => $refundSummary,
+            'issueQuantities' => $issueQuantities,
+            'issueQuantitiesReliable' => $issueQuantitiesReliable,
             'hasRefundActivity' => $sale->refunds->contains(fn ($refund): bool => $refund->status !== 'cancelled'),
             'pdfFilenamePrefix' => $this->pdfFilenamePrefix($sale),
         ];

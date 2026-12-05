@@ -234,6 +234,8 @@ class ShipTicketSaleController extends Controller
                 ->with('success', $nextSale
                     ? 'Ticket PDF saved. Ready for the next sale.'
                     : 'Ticket PDF details saved successfully.');
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (\Exception $e) {
             return back()->with('error', 'Failed to update ship ticket sale: '.$e->getMessage())
                 ->withInput();

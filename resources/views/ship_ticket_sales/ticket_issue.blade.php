@@ -320,6 +320,9 @@
                                 <h3 class="text-base font-bold text-gray-800">Package Selection</h3>
                             </div>
 
+                            @unless ($issueQuantitiesReliable)
+                                <p role="alert" class="mb-3 rounded bg-red-50 p-3 font-semibold text-red-700">Refund category references need review before issuing tickets.</p>
+                            @endunless
                             <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
                                 <div class="bg-white rounded-lg p-3 shadow-sm border border-blue-200">
                                     <h4 class="font-bold text-sm text-blue-800 mb-2 flex items-center">
@@ -329,19 +332,26 @@
                                         @foreach ($sale->categories->where('type', 'departure')->where('quantity', '>', 0) as $departureCategory)
                                             @php
                                                 $package = $departureCategory->package;
-                                                $departureQuantity = $departureCategory->quantity;
+                                                $quantitySummary = $issueQuantities[$departureCategory->id];
+                                                $departureQuantity = $issueQuantitiesReliable ? $quantitySummary['issuable'] : 0;
                                             @endphp
-                                            <div class="grid grid-cols-2 items-center p-3 hover:bg-blue-50 rounded-lg transition duration-200 ease-in-out">
+                                            <div data-issue-category="{{ $departureCategory->id }}" class="grid grid-cols-2 items-center p-3 hover:bg-blue-50 rounded-lg transition duration-200 ease-in-out">
                                                 <div class="flex items-center">
-                                                    <input type="radio" name="departure_package" value="{{ $package->id }}" id="departure_package_{{ $package->id }}" {{ $departureCategory ? 'checked' : '' }} class="copyable-field focus:ring-blue-500 h-5 w-5 text-blue-600 border-gray-300">
+                                                    <input type="radio" name="departure_package" value="{{ $package->id }}" id="departure_package_{{ $package->id }}" @checked($departureQuantity > 0) @disabled($departureQuantity === 0) class="copyable-field focus:ring-blue-500 h-5 w-5 text-blue-600 border-gray-300">
                                                     <label for="departure_package_{{ $package->id }}" class="ml-3 block text-sm font-medium text-gray-700">
                                                         <span class="font-semibold">{{ $package->name }}</span>
+                                                        <span class="block text-xs text-gray-500">Purchased: {{ $quantitySummary['purchased'] }} · Refunded: {{ $quantitySummary['refunded'] }} · Remaining: {{ $quantitySummary['remaining'] }} · Pending: {{ $quantitySummary['pending'] }}</span>
+                                                        @if ($quantitySummary['remaining'] === 0)<span class="block text-xs font-bold text-red-600">Fully Refunded</span>@endif
                                                         <span class="text-blue-600 font-bold ml-2">৳{{ number_format($package->price, 2) }}</span>
                                                     </label>
                                                 </div>
                                                 <div class="flex items-center justify-end space-x-2">
                                                     <label for="departure_quantity_{{ $package->id }}" class="text-sm font-semibold text-gray-700">Quantity:</label>
-                                                    <input type="number" name="departure_quantity[{{ $package->id }}]" id="departure_quantity_{{ $package->id }}" value="{{ $departureQuantity }}" min="0" class="w-20 border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition duration-200 ease-in-out py-1.5 px-2.5 text-center">
+                                                    <div class="text-center">
+                                                        <input type="number" id="departure_quantity_{{ $package->id }}" value="{{ $quantitySummary['purchased'] }}" readonly class="w-20 rounded-lg border-gray-300 py-1.5 text-center">
+                                                        <span class="block text-xs text-gray-600">Available to issue: {{ $departureQuantity }}</span>
+                                                    </div>
+                                                    <input type="hidden" name="departure_quantity[{{ $package->id }}]" value="{{ $departureQuantity }}" @disabled($departureQuantity === 0)>
                                                 </div>
                                             </div>
                                         @endforeach
@@ -356,19 +366,26 @@
                                         @foreach ($sale->categories->where('type', 'return')->where('quantity', '>', 0) as $returnCategory)
                                             @php
                                                 $package = $returnCategory->package;
-                                                $returnQuantity = $returnCategory->quantity;
+                                                $quantitySummary = $issueQuantities[$returnCategory->id];
+                                                $returnQuantity = $issueQuantitiesReliable ? $quantitySummary['issuable'] : 0;
                                             @endphp
                                             <div class="grid grid-cols-2 items-center p-3 hover:bg-blue-50 rounded-lg transition duration-200 ease-in-out">
                                                 <div class="flex items-center">
-                                                    <input type="radio" name="return_package" value="{{ $package->id }}" id="return_package_{{ $package->id }}" {{ $returnCategory ? 'checked' : '' }} class="copyable-field focus:ring-blue-500 h-5 w-5 text-blue-600 border-gray-300">
+                                                    <input type="radio" name="return_package" value="{{ $package->id }}" id="return_package_{{ $package->id }}" @checked($returnQuantity > 0) @disabled($returnQuantity === 0) class="copyable-field focus:ring-blue-500 h-5 w-5 text-blue-600 border-gray-300">
                                                     <label for="return_package_{{ $package->id }}" class="ml-3 block text-sm font-medium text-gray-700">
                                                         <span class="font-semibold">{{ $package->name }}</span>
                                                         <span class="text-blue-600 font-bold ml-2">৳{{ number_format($package->round_trip_price - $package->price, 2) }}</span>
+                                                        <span class="block text-xs text-gray-500">Purchased: {{ $quantitySummary['purchased'] }} · Refunded: {{ $quantitySummary['refunded'] }} · Remaining: {{ $quantitySummary['remaining'] }} · Pending: {{ $quantitySummary['pending'] }}</span>
+                                                        @if ($quantitySummary['remaining'] === 0)<span class="block text-xs font-bold text-red-600">Fully Refunded</span>@endif
                                                     </label>
                                                 </div>
                                                 <div class="flex items-center justify-end space-x-2">
                                                     <label for="return_quantity_{{ $package->id }}" class="text-sm font-semibold text-gray-700">Quantity:</label>
-                                                    <input type="number" name="return_quantity[{{ $package->id }}]" id="return_quantity_{{ $package->id }}" value="{{ $returnQuantity }}" min="0" class="w-20 border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition duration-200 ease-in-out py-1.5 px-2.5 text-center">
+                                                    <div class="text-center">
+                                                        <input type="number" id="return_quantity_{{ $package->id }}" value="{{ $quantitySummary['purchased'] }}" readonly class="w-20 rounded-lg border-gray-300 py-1.5 text-center">
+                                                        <span class="block text-xs text-gray-600">Available to issue: {{ $returnQuantity }}</span>
+                                                    </div>
+                                                    <input type="hidden" name="return_quantity[{{ $package->id }}]" value="{{ $returnQuantity }}" @disabled($returnQuantity === 0)>
                                                 </div>
                                             </div>
                                         @endforeach

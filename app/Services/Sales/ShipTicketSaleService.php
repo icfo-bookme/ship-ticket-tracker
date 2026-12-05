@@ -246,6 +246,7 @@ class ShipTicketSaleService
 
     private function performUpdateIssue(ShipTicketSale $sale, array $data): ShipTicketSale
     {
+        app(TicketIssueQuantityService::class)->validateIssue($sale, $data);
         if (array_key_exists('whatsapp', $data) || array_key_exists('whatsapp_username', $data)) {
             $sale->update([
                 'whatsapp' => $data['whatsapp'] ?? null,

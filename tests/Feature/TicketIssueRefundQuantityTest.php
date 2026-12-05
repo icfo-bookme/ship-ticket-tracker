@@ -89,7 +89,7 @@ it('reserves tickets from request until settlement or cancellation', function (s
     $summary = $response->viewData('refundSummary')->firstWhere('type', 'Departure');
     expect($summary['pending'])->toBe($pending)
         ->and($summary['refunded'])->toBe($refunded)
-        ->and($summary['remaining'])->toBe(10 - $refunded);
+        ->and($summary['remaining'])->toBe($issuable);
     $response->assertSee('id="departure_quantity_'.$this->package->id.'" value="10" readonly', false)
         ->assertSee('name="departure_quantity['.$this->package->id.']" value="'.$issuable.'"', false);
 })->with([

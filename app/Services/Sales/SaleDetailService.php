@@ -87,7 +87,7 @@ class SaleDetailService
                 'purchased' => (int) $category->quantity,
                 'refunded' => (int) $completedQuantity,
                 'pending' => (int) $pendingQuantity,
-                'remaining' => $quantity['remaining'],
+                'remaining' => $quantity['issuable'],
                 'status' => $completedQuantity >= $category->quantity && $category->quantity > 0
                     ? 'Fully Refunded'
                     : ($completedQuantity > 0 ? 'Partially Refunded' : ($pendingQuantity > 0 ? 'Pending Refund' : 'No Refund')),

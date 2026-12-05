@@ -340,7 +340,7 @@
                                                     <input type="radio" name="departure_package" value="{{ $package->id }}" id="departure_package_{{ $package->id }}" @checked($departureQuantity > 0) @disabled($departureQuantity === 0) class="copyable-field focus:ring-blue-500 h-5 w-5 text-blue-600 border-gray-300">
                                                     <label for="departure_package_{{ $package->id }}" class="ml-3 block text-sm font-medium text-gray-700">
                                                         <span class="font-semibold">{{ $package->name }}</span>
-                                                        <span class="block text-xs text-gray-500">Purchased: {{ $quantitySummary['purchased'] }} · Refunded: {{ $quantitySummary['refunded'] }} · Remaining: {{ $quantitySummary['remaining'] }} · Pending: {{ $quantitySummary['pending'] }}</span>
+                                                        <span class="block text-xs text-gray-500">Purchased: {{ $quantitySummary['purchased'] }} · Refunded: {{ $quantitySummary['refunded'] }} · Remaining: {{ $quantitySummary['issuable'] }} · Pending: {{ $quantitySummary['pending'] }}</span>
                                                         @if ($quantitySummary['remaining'] === 0)<span class="block text-xs font-bold text-red-600">Fully Refunded</span>@endif
                                                         <span class="text-blue-600 font-bold ml-2">৳{{ number_format($package->price, 2) }}</span>
                                                     </label>
@@ -375,7 +375,7 @@
                                                     <label for="return_package_{{ $package->id }}" class="ml-3 block text-sm font-medium text-gray-700">
                                                         <span class="font-semibold">{{ $package->name }}</span>
                                                         <span class="text-blue-600 font-bold ml-2">৳{{ number_format($package->round_trip_price - $package->price, 2) }}</span>
-                                                        <span class="block text-xs text-gray-500">Purchased: {{ $quantitySummary['purchased'] }} · Refunded: {{ $quantitySummary['refunded'] }} · Remaining: {{ $quantitySummary['remaining'] }} · Pending: {{ $quantitySummary['pending'] }}</span>
+                                                        <span class="block text-xs text-gray-500">Purchased: {{ $quantitySummary['purchased'] }} · Refunded: {{ $quantitySummary['refunded'] }} · Remaining: {{ $quantitySummary['issuable'] }} · Pending: {{ $quantitySummary['pending'] }}</span>
                                                         @if ($quantitySummary['remaining'] === 0)<span class="block text-xs font-bold text-red-600">Fully Refunded</span>@endif
                                                     </label>
                                                 </div>

@@ -410,6 +410,7 @@
                                             <th class="px-3 py-2">Type</th>
                                             <th class="px-3 py-2">Purchased</th>
                                             <th class="px-3 py-2">Refunded</th>
+                                            <th class="px-3 py-2">Pending Refund</th>
                                             <th class="px-3 py-2">Remaining</th>
                                             <th class="px-3 py-2">Status</th>
                                         </tr>
@@ -421,6 +422,7 @@
                                                 <td class="px-3 py-2">{{ $refundRow['type'] }}</td>
                                                 <td class="px-3 py-2">{{ $refundRow['purchased'] }}</td>
                                                 <td class="px-3 py-2">{{ $refundRow['refunded'] }}</td>
+                                                <td class="px-3 py-2 {{ $refundRow['pending'] > 0 ? 'font-semibold text-amber-800' : '' }}">{{ $refundRow['pending'] }}</td>
                                                 <td class="px-3 py-2">{{ $refundRow['remaining'] }}</td>
                                                     <td class="px-3 py-2 font-semibold {{ $refundRow['status'] !== 'No Refund' ? 'text-red-700' : 'text-gray-700' }}">{{ $refundRow['status'] }}</td>
                                             </tr>

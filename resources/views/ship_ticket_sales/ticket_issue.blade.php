@@ -346,7 +346,10 @@
                                                     </label>
                                                 </div>
                                                 <div class="flex flex-col items-end gap-1 text-right">
-                                                    <span class="text-lg font-bold text-blue-800">Available to issue: {{ $departureQuantity }}</span>
+                                                    <span class="inline-flex flex-wrap items-center justify-end gap-2 text-lg font-bold text-blue-800">
+                                                        Available to issue:
+                                                        <span class="inline-flex h-9 min-w-[2.25rem] items-center justify-center rounded-full bg-blue-100 px-2 tabular-nums">{{ $departureQuantity }}</span>
+                                                    </span>
                                                     <div class="flex items-center gap-1 text-xs text-gray-600">
                                                         <label for="departure_quantity_{{ $package->id }}">Quantity:</label>
                                                         <input type="number" id="departure_quantity_{{ $package->id }}" value="{{ $quantitySummary['purchased'] }}" readonly class="w-12 rounded border-gray-300 px-1 py-0.5 text-center text-xs">
@@ -380,7 +383,10 @@
                                                     </label>
                                                 </div>
                                                 <div class="flex flex-col items-end gap-1 text-right">
-                                                    <span class="text-lg font-bold text-blue-800">Available to issue: {{ $returnQuantity }}</span>
+                                                    <span class="inline-flex flex-wrap items-center justify-end gap-2 text-lg font-bold text-blue-800">
+                                                        Available to issue:
+                                                        <span class="inline-flex h-9 min-w-[2.25rem] items-center justify-center rounded-full bg-blue-100 px-2 tabular-nums">{{ $returnQuantity }}</span>
+                                                    </span>
                                                     <div class="flex items-center gap-1 text-xs text-gray-600">
                                                         <label for="return_quantity_{{ $package->id }}">Quantity:</label>
                                                         <input type="number" id="return_quantity_{{ $package->id }}" value="{{ $quantitySummary['purchased'] }}" readonly class="w-12 rounded border-gray-300 px-1 py-0.5 text-center text-xs">

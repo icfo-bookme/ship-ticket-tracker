@@ -65,7 +65,8 @@ it('validates pending reservations and rejects tampered quantities in HTTP and d
     issueRefund($this->sale, $this->departure, 2, 'requested');
     $summary = app(TicketIssueQuantityService::class)->quantities($this->sale->fresh());
     expect($summary[$this->departure->id]['remaining'])->toBe(4)->and($summary[$this->departure->id]['issuable'])->toBe(2);
-    $this->get(route('ship-ticket-issue.show', $this->sale))->assertOk()->assertSee('Pending: 2')->assertSee('Available to issue: 2');
+    $this->get(route('ship-ticket-issue.show', $this->sale))->assertOk()->assertSee('Pending: 2')
+        ->assertSee('Available to issue:')->assertSee('tabular-nums">2</span>', false);
     $this->put(route('ship-ticket-issue.update', $this->sale), ['departure_quantity' => [$this->package->id => 4]])->assertSessionHasErrors('departure_quantity.'.$this->package->id);
     $this->put(route('ship-ticket-issue.update', $this->sale), ['additional_pdf' => ['invalid.pdf']])->assertSessionHasErrors('ticket_quantities');
     expect(fn () => app(ShipTicketSaleService::class)->updateIssue($this->sale, ['return_quantity' => [$this->package->id => 3]]))->toThrow(ValidationException::class);
